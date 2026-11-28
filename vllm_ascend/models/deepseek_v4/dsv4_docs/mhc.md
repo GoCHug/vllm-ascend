@@ -599,7 +599,6 @@ model.py:L805 / L820                                   # 层内两次：Attentio
                         ├─ HcPreMembaseKSplitCorePart1<T>
                         └─ HcPreMembaseKSplitCorePremixPart2<T>
 ```
-
 每层都只做一件事：
 
 | 层           | 入口                            | 职责                              |
@@ -609,22 +608,13 @@ model.py:L805 / L820                                   # 层内两次：Attentio
 | C++ 适配      | `npu_hc_pre_v2_npu` L1645     | 校验 shape/dtype、分配输出、调 aclnn     |
 | aclnn 两段    | ① L707 / ② L747                | tiling（host 同步）、kernel（device 异步） |
 
-**交接只有五项**，都在 `PostTiling`（[hc_pre_tiling.cpp:L702](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L702)）写出：
-
-| tiling 侧写入                                  | kernel 侧读取                                 |
-| ------------------------------------------- | ------------------------------------------ |
-| `SetTilingKey` L704                         | `TILING_KEY_IS` 选分支（A2/A3 用 0/1/2）         |
-| `SetBlockDim(aicCoreNum_)` L705             | 起 24 个 AIC，`MIX_AIC_1_2` → 48 AIV           |
-| `SetScheduleMode(1)` L707，仅 key 0（默认 0）      | MPMD：pre/post 组与 Sinkhorn 组独立调度            |
-| `GetWorkspaceSizes(1)[0]` L712              | 隐式 `workspace` 指针切 ws1 / ws2 / ws3          |
-| `SaveToBuffer` + `SetDataSize` L714         | `GET_TILING_DATA_WITH_STRUCT` 反序列化         |
-
-
 #### 4.2.2 HcPreTiling host 切分
 
-按第 4 章的贯穿算例（$T = 2048$、A3 的 24 AIC / 48 AIV），tiling 把 `x (2048, 4, 7168)` 和 `hc_fn (24, 28672)` 看成 `(2048, 28672) × (28672, 24)` 的矩阵乘（hc\_fn 取转置），x 按 8×3 切，hc\_fn 只按 K 切 3 段，切完再在核内按 1024 列一拍算，最后让 Part 2 用 48 个 AIV 按行收。
+按第 4 章的贯穿算例（$T = 2048$、A3 的 24 AIC / 48 AIV），一次 `hc_pre` 的 tiling 是一条**从整块矩阵乘一路切到单个硬件粒度**的链：先把 `x (2048, 4, 7168)` 和 `hc_fn (24, 28672)` 看成 `(2048, 28672) × (28672, 24)` 的矩阵乘（hc\_fn 取转置），host 把它切成 24 个 AIC 各一块的 M×K 子块；每个 AIC 再在核内按 1024 列切"拍"、按 128 列切 L1 块、按 32 列切 L0 碎片；跨 K 的三段部分和落进 ws2/ws3，最后交给 48 个 AIV 在 Part 2 里按行收成 `pre / post / comb / y`。
 
-**总调用链。** host 侧只做三件事：把 shape/attr 变成 `bs` / `hc` / `d`，算出每个 AIC 的 M×K 块和每个 vector 核的行块，最后写进 `HcPreTilingData`。
+本节只讲**切分**：谁拿哪块、每块多大、结果写哪；这些块怎么搬、乘加怎么发、门控怎么算，统一放在 4.2.3。
+
+**总调用链。** tiling 的入口是 `TilingForHcPre`，往下是 `HcPreTiling::DoOpTiling` 的五步。host 侧只做三件事：把 shape/attr 变成 `bs` / `hc` / `d`，算出每个 AIC 的 M×K 块和每个 vector 核的行块，最后写进 `HcPreTilingData`。
 
 ```text
 TilingForHcPre                                 hc_pre_tiling.cpp:L725
@@ -652,189 +642,137 @@ TilingForHcPre                                 hc_pre_tiling.cpp:L725
    └─ PostTiling                               L702   # TilingKey / BlockDim / Save
 ```
 
-1. 行号标的是**函数定义处**，调用点在 `DoOpTiling` / `CalcOpTiling` 里；
-2. 顺序是有依赖的：`GetWorkspaceSize` 必须排在 `CalcOpTiling` 之后，它按刚算出的 `mL1Size` / `cubeBlockDimK` 反推大小；`tilingKey_` 在 L207 就定了，`PostTiling` 只负责写进 context；
-3. `SetBlockDim` 填的是 **AIC 数（24）**，但 kernel 声明了 `MIX_AIC_1_2`，所以实际起 48 个 AIV。
+**按链走一遍。** 沿这棵树从上往下，就是这次 tiling 的完整过程（T = 2048、A3）：
 
-**PostTiling 做什么。** 它是 host 侧 tiling 的最后一步，不计算，只把启动配置交给 runtime：
+1. **入口分流。** `TilingForHcPre` 先看 SoC：ASCEND950 交给 `HcPreTilingRegbase`，A2/A3 走 `HcPreTiling::DoOpTiling`，本例是后者。
+2. **GetPlatformInfo（L68）：先量硬件。** 得到 A3 的 24 AIC / 48 AIV 与 UB 大小；后面所有"切几份"的除法都基于这组数。
+3. **GetShapeAttrsInfoInner（L108）：把张量变成标量。** x `(2048, 4, 7168)` → `bs=2048`、`d=7168`；hc_fn 第 0 维 → `hcMix=24`，并校验 `hc_fn.shape[1] = 4 × 7168`；`GetAttr`（L89）取 `hc_mult=4`、`iters=20`、`hc_eps` / `norm_eps=1e-6`。
+4. **CalcOpTiling（L611）：切 cube 的 M/K。** `k = 4 × 7168 = 28672`；`mDimNum = min(24, ceil(2048/256)) = 8`、`kDimNum = 3`；`singleCoreM = 256`、`splitKSize = 9728`（K2 尾段 9216）；再定 `mL1Size=256`、`kL1Size=128`、`cvLoopKSize=1024`、`stage1MFactor≈16`（UB / 12KB）。
+5. **CalcMKSplitCoreMembasePart2Tiling（L207）：切 vector 的行。** `bs=2048 > 32` → key 0（MPMD）；`CalcVectorCoreNum`（L173）在 1…47 里枚举 p 个 AIV 给 pre/post，取两组估时 `max` 最小、其次最均衡的点；pre/post 4 行一块、Sinkhorn 64 行一块；D 切两块（`dFactor=3584`、`dLoop=2`）；`prePostRowFactor≤4`、`sinkhornRowFactor≤64`。
+6. **GetWorkspaceSize（L682）：按切分反推大小。** ws1 = 24 × 2 × 256 × 1024 × 4B（AIC 数 × 双缓冲 × 每拍）；ws2 = 3 × 2048 × 128 × 4B（K 段数 × token 数 × 行距 128 列 × fp32）；ws3 = 3 × 2048 × 16 × 4B（K 段数 × token 数 × 平方和 tile 的 16 列 × fp32）；三个 workspace 再加 16MB 预留，兜底 208MB。
+7. **PostTiling（L702）：把切分交给 runtime。** 写 key、`blockDim=24`（`MIX_AIC_1_2` 实际 48 AIV）、key 0 额外的 `schedule mode=1`、workspace 大小与序列化后的 `HcPreTilingData`；host 侧到此结束。
 
-- `SetTilingKey(tilingKey_)`：选 kernel 分支（key 0/1/2）；
-- `SetBlockDim(aicCoreNum_)`：启 24 个 AIC，`MIX_AIC_1_2` 下实际 48 个 AIV；
-- key 0 额外 `SetScheduleMode(1)`（batch mode）：pre/post 组和 Sinkhorn 组跑不同代码、工作量不同，独立调度，不互相等；key 1 不调用这个接口，用的就是默认值 0；
-- `GetWorkspaceSizes(1)` + `workspaces[0] = workspaceSize_`：告诉 runtime 分配多少 GM workspace；
-- `SaveToBuffer` + `SetDataSize`：把 `HcPreTilingData` 序列化给 kernel，kernel 用 `GET_TILING_DATA_WITH_STRUCT` 读。
+一句话收束：**tiling 只做一次同步计算，产出"谁切哪块、每块多大、结果放哪"的一张表**；后面 Cube / Vector 怎么跑，全由这张表决定。
 
-`OPS_ERR_IF` 只是检查 `SetScheduleMode` 的返回值：失败就记日志并返回 `GRAPH_FAILED`，tiling 阶段直接失败，不会继续 launch。
+##### Part 1：AIC 网格 + AIV 配对
 
-**host 和 device 怎么接上。** `PostTiling` 只把配置写进 `TilingContext`，自己不分配、不下发；真正接上分三段：① 框架在 tiling 结束后把 key / blockDim / schedule / tiling data 打包进 `aclOpExecutor` 并回报 `workspaceSize_`；② `EXEC_NPU_CMD` 拿这个字节数自己 `at::empty` 一块 device workspace（[op_api_common.h:L740-L746](../../../../csrc/aclnn_torch_adapter/op_api_common.h#L740-L746)）；③ `aclnnHcPre` 入队时把 workspace 地址、tiling buffer 和 blockDim 一起下发给 kernel。kernel 侧用 `TILING_KEY_IS` 选分支、`GET_TILING_DATA_WITH_STRUCT` 读 tiling、用隐式 `workspace` 指针访问 ws1/ws2/ws3。
+###### 总体切分
 
-**Cube 侧切分。** 输入看成一个矩阵乘：`(M, K, N) = (2048, 28672, 24)`。24 个 AIC 排成 `mDimNum × kDimNum` 的网格，每个格子是一个 AIC 的 M×K 块。
+把输入看成一个矩阵乘 `(M, K, N) = (2048, 28672, 24)`，24 个 AIC 铺成 `8 × 3` 的 `mDimNum × kDimNum` 网格：M 切 8 块、K 切 3 段，每个格子是一个 AIC 的 M×K 块，8 × 3 正好铺满 24 核。
+
+两条轴的公式：**M 轴** `mDimNum = min(24, ceil(2048 / 256)) = 8`、`singleCoreM = RoundUp(2048 / 8, 16) = 256`；**K 轴** `kDimNum = 24 / 8 = 3`、`splitKSize = RoundUp(28672 / 3, 256) = 9728`，K2 是尾段，被 28672 截到 9216。x 两轴都切，hc\_fn 只跟着 K 切、24 行全保留（0–3 → `pre`，4–7 → `post`，8–23 → `comb`），`hc_base` 按同样的 4/4/16 分。
+
+同一张网格也把 48 个 AIV 按 1:2 配到 AIC 上：`MIX_AIC_1_2` 下每个 AIC 配 2 个 AIV，Part 1 里两个 AIV 各管 128 行、把 x cast 进 ws1；
+
+K 切开后，每个 AIC 写出的 24 列只是自己这段 K 的**部分和**；3 段先落 ws2/ws3，再由 Part 2 的 AIV 跨段相加。
 
 ![T = 2048、A3 24 AIC / 48 AIV 的切分与配对](images/hc_pre_tiling_pairing.svg)
 
-先看 Cube 侧的 shape：
+切完谁拿到什么：
 
-| 张量     | 切前                                  | 切后                                      |
-| ------ | ----------------------------------- | --------------------------------------- |
-| x      | `(2048, 4, 7168)` = `(2048, 28672)` | 每 AIC `(256, 9728)`；K2 尾段 `(256, 9216)` |
-| hc\_fn | `(24, 28672)`                       | 每 AIC `(24, 9728)`；K2 `(24, 9216)`      |
+| 角色                       | 切前                                       | 切后                                                  |
+| ------------------------ | ---------------------------------------- | --------------------------------------------------- |
+| AIC（24 个，每核一块）            | 整个 `(2048, 28672) × (28672, 24)`        | x `(256, 9728)`、hc\_fn `(24, 9728)`；K2 尾段 9216      |
+| AIV（48 个，Part 1）         | 整个 x `(2048, 4, 7168)`                   | 每个 AIV 每拍 128 行 × 1024 列（一对合 256 行），cast 成 fp32 进 ws1 |
 
-1. **M 轴**：`mDimNum = min(24, ceil(2048 / 256)) = 8`；24 % 8 = 0，不用抬因子。`singleCoreM = RoundUp(ceil(2048 / 8), 16) = 256`。`mDimNum` / `kDimNum` 由 tiling 按 T 与 AIC 核数决定，与 `hc_fn` 无关；`hc_fn` 只提供固定的 K = 28672 与 N = 24。下面只按 T = 2048 讲：M 切 8 块，K 切 3 段，每核 256×9728（K2 尾段 9216）；换 T 时同一组公式重跑，不再展开其他取值。
-2. **K 轴**：`kDimNum = 24 / 8 = 3`；`splitKSize = RoundUp(ceil(28672 / 3), 256) = 9728`；`cubeBlockDimK = 3`。8 × 3 = 24，正好铺满 24 个 AIC；K2 是尾段 9216 列（`kGmEndOffset` 截到 28672）：
+**一条数据链。** AIC 不直接算 GM 里的 x：x 是 bf16、A1 要 fp32，cube 做不了 cast，所以由配对的 AIV 先转好写 ws1（`MIX_AIC_1_2`）。
 
-| K 段 | 列范围         | 列数   | 用它的 AIC              |
-| --- | ----------- | ---- | -------------------- |
-| K0  | 0–9727      | 9728 | 0,3,6,9,12,15,18,21  |
-| K1  | 9728–19455  | 9728 | 1,4,7,10,13,16,19,22 |
-| K2  | 19456–28671 | 9216 | 2,5,8,11,14,17,20,23 |
-
-`hc_fn` 也跟着 K 段切：每个 AIC 拿 `(24, 9728)` 或 `(24, 9216)`，24 行全保留；x 多一个 M 轴切分，hc\_fn 没有。24 行的顺序是硬约定：0–3 → `pre`，4–7 → `post`，8–23 → `comb`；`hc_base` 按同样的 4/4/16 切，改了行序 kernel 不报错，只会算错。
-
-K 被切开，每个 AIC 写出的 24 列就只是自己这段 K 的**部分和**；3 段怎么合，等 ws 交给 Part 2 由 AIV 来合并。
-
-**M 和 K 各自对齐到多少。** 上面那两个数是这么凑出来的，两个常量各管一维：
-
-| 常量                             | 值   | 管哪一维 | 为什么是这个数                                                |
-| ------------------------------ | --- | ---- | ------------------------------------------------------ |
-| `AscendC::BLOCK_CUBE`          | 16  | M    | cube 的分形边长（16×16 tile）；Mmad 的 `m` 最小 16，NZ 落盘也按 16 行对齐 |
-| `K_MULIT_CORE_SPLIT_BASE_SIZE` | 256 | K    | 切核粒度的经验值：保证 32 与 128 都整除，且每个核的起点 1 KB 对齐               |
-
-K 这一维**必须**能被 32 整除：`ComputeL0Pairs` 每次固定搬 `K_L0_SIZE = 32` 个元素发一个 Mmad，不看还剩多少，尾块不足 32 会把 L1 里的残留数据乘进去。128 是 L1 的取数粒度（512 B）；256 再放大一档，让每个 `cvLoopKSize = 1024` 的尾部只可能是 256/512/768/1024 四种形态。反例：若只取 `splitKSize = 9558` 不对齐，某核尾段是 `86 = 64 + 22`，最后一个 Mmad 只有 22 个有效列。
-
-这条对齐和双缓冲**无关**——双缓冲的是 ws1、L1 的 A1/B1、L0A/L0B 三级槽位，尺寸由 `mL1Size × cvLoopKSize`、`kL1Size` 决定（见下文"三层双缓冲"，别混）。
-
-**AIC 这一段怎么算。** `x` 是 bf16，A1 要 fp32；AIC 是 cube，不负责 cast，所以由配对的 AIV 先转好放进 ws1（`MIX_AIC_1_2`：1 AIC : 2 AIV）。第 1 步是 AIV 的前置，第 2 步开始才是 AIC。
-
-**数据在哪。** x 和 hc\_fn 都在 GM（HBM）；ws1 是 GM workspace，不是 UB/L1。
-
-| 数据        | 内存           | 形态                         |
-| --------- | ------------ | -------------------------- |
-| x         | GM（HBM）      | bf16，`(256, 1024)` / 拍     |
-| hc\_fn    | GM（HBM）      | fp32，`(24, 1024)` / 拍      |
-| ws1       | GM workspace | fp32，`(256, 1024)` / 拍，双缓冲 |
-| A1 / B1   | L1           | `256×128` / `24×1024`（整拍） |
-| L0A / L0B | L0           | Mmad 左/右操作数                |
-| L0C       | L0C          | 累加器                        |
-| ws2 / ws3 | GM workspace | 部分和                        |
-
-ws1 不是 UB，也不是 L1：host 先由 `aclnnHcPreGetWorkspaceSize` 算出 `workspace_size`，再用 `at::empty({workspace_size}, kByte)` 在 GM 上分配；AIV 用 DMA 写、AIC 用 DMA 读，双缓冲让两边 overlap。
-
-**一拍怎么流。** 每拍先由 AIV 从 GM 读 `256×1024` 的 bf16 x，UB cast 成 fp32 后写 ws1（GM）；AIC 再从 ws1 读 A1 进 L1，同时从 GM 读 hc\_fn 的 B1 进 L1。AIC 算的时候手里是 L1 的 A1/B1，不直接碰 GM 里的 x。
-
-| 阶段        | 一次多大                      | 从 → 到            | 粒度            |
-| --------- | ------------------------- | ---------------- | ------------- |
-| AIV 读 x   | `(256, 1024)` bf16        | GM → UB          | 每拍；按 \~16 行一批 |
-| AIV 写 ws1 | `(256, 1024)` fp32        | UB → GM ws1      | 每拍，双缓冲        |
-| AIC 取 A1  | `(256, 128)` fp32         | ws1 GM → L1      | 每 128 列块      |
-| AIC 取 B1  | `(24, 1024)` fp32         | hc\_fn GM → L1   | 每拍（整段 K）     |
-| L1 → L0   | `k=32` 碎片                 | L1 → L0A/L0B     | 每个 Mmad 步     |
-| Fixp      | `(256, 24)` / `(256, 16)` | L0C → ws2/ws3 GM | 最后一块 K        |
-
-**不是整段搬。** 整段 A1 `(256, 9728)` 是 9.5 MB，L1 放不下；L1 一次只放一块 `(256, 128)` 的 A1（128 KB）和整拍的 `(24, 1024)` B1（NZ 补齐后 128 KB）。一拍 1024 列拆 8 块，8 块走完是一拍，10 拍走完才是整段 K。AIV 按拍写 ws1，AIC 按 128 列块消费 A1、按拍取 B1。
+| 数据 | 内存 | 形态 | 谁写 → 谁读 |
+| --- | --- | --- | --- |
+| x | GM（HBM） | bf16，`(256, 1024)` / 拍 | AIV 读 |
+| hc\_fn | GM（HBM） | fp32，`(24, 1024)` / 拍 | AIC 读（B1） |
+| ws1 | GM workspace | fp32，`(256, 1024)` / 拍，双缓冲 | AIV 写 → AIC 读 |
+| A1 / B1 | L1 | `256×128` / `24×1024`（整拍） | AIC 取 |
+| L0A / L0B | L0 | `k=32` 碎片 | `LoadData` |
+| L0C | L0C | AB `(256,24)`、A2 `(256,16)` | Mmad 累加 |
+| ws2 / ws3 | GM workspace | `[3][2048][128]` / `[3][2048][16]` | AIC 写 → AIV 读 |
 
 ![一拍的数据流：x 在 GM，cast 后进 ws1，再由 AIC 读进 L1](images/hc_pre_dataflow.svg)
 
-**一拍怎么切。** 同一个 AIC 的 K 段，x 是 `(256, 9728)`，hc\_fnᵀ 是 `(9728, 24)`；两边都按 1024 列切拍。x 的 K 是列，所以 10 拍横向排；hc\_fnᵀ 的 K 是行，所以 10 段纵向排；同号即同一拍：第 i 拍就是 x 的 `(256, 1024)` 对 hc\_fnᵀ 的 `(1024, 24)`，尾拍 512 对 512。K2 是 9216，只有 9 拍，没有尾拍。
+**一拍：AIV 与 AIC 的交接单位。** 一拍 = 1024 列（`cvLoopKSize`）：AIV 按拍 cast 并写 ws1，整拍写完发一次 flag；AIC 等齐这一拍的 flag 再开算。x `(256, 9728)` 的 K 是列，10 拍横向排；hc\_fnᵀ `(9728, 24)` 的 K 是行，10 段纵向排，同号即同一拍，尾拍 512 对 512；K2 的 9216 只有 9 拍，没有尾拍。
 
 ![按拍切分：x 横向 10 拍，hc\_fnᵀ 纵向 10 段](images/hc_pre_beat_split.svg)
 
-**一拍里算什么。** 一拍 = 1024 列 = 8 个 128 块；每块 A1/B1 发两个 Mmad，累加到 L0C。分四步：
+**为什么是三档 1024 / 128 / 32。** 1024 是 AIV↔AIC 的同步粒度：每拍一次 flag，cast/DMA 都是大块；128 是 L1 的取数粒度，1024 = 8 × 128；32 是 Mmad 的 K 步长。拍改小会让同步次数成倍上升、ws1 槽变小，AIV/AIC 都更碎。计算细节见 4.2.3。
 
-![AIC 这一段：AIV 喂一拍，AIC 累加 10 拍](images/hc_pre_aic_internal.svg)
+**ws：Cube → Vector 的交接。** 三块 workspace，方向相反的两组：
 
-1. **前置：AIV 先 cast。** 每个 beat 取 `256×1024` 的 bf16 `x`，转成 fp32 写进 ws1。K0/K1 的 9728 列 = 9×1024 + 512，所以 10 拍；K2 的 9216 = 9×1024，正好 9 拍。
-2. **AIC 取进 L1。** 每个 beat 的 1024 列再按 128 列一块，分 8 次把 A1（`256×128`）取进 L1；B1（`24×1024`）整拍只取一次。尾拍 512 只取 4 块。
-3. **每块发两个 Mmad。** `Mmad` 是 cube 的矩阵乘加指令（Matrix Multiply-Accumulate）：`C += A×B`，A/B 在 L0A/L0B，结果累加到 L0C。这里一次发两条，分别算 `x·Wᵀ` 和 `x·xᵀ`。同一份 A1 既当左操作数，也当右操作数：
-   - `x·Wᵀ`：`256×128 · 128×24 → 256×24`，累加到 L0C，最后写 ws2；
-   - `x·xᵀ`：`256×128 · 128×256`，按 16×16 tile 算，只有对角线是平方和，累加到 L0C，最后写 ws3。
+| 张量 | shape | 方向 | 说明 |
+| --- | --- | --- | --- |
+| ws1 | `(256, 1024)` fp32 | AIV 写 → AIC 读 | 一个 AIC 的一拍切片；24 个 AIC 各一份，每份双槽（写下一拍 vs 算当前拍） |
+| ws2 | `[3][2048][128]` | AIC 写 → AIV 读 | 24 列 logits 的 K 段部分和；行距 128（512 B 对齐），前 24 列有效 |
+| ws3 | `[3][2048][16]` | AIC 写 → AIV 读 | 平方和的 K 段部分和；每 16 行是一个 16×16 Gram，token 只取自己的对角 `Σx²` |
 
-4. **10 拍累加，最后一次 Fixp。** K0/K1 是 9 个满拍 × 8 块 + 尾拍 4 块 = 76 个 L1 块；K2 是 9 拍 × 8 块 = 72 个。所有 K 块都累加到 L0C 里各自的累加器（A2 一块、AB 一块，不混在一起），只有最后一个 beat 的最后一块之后才 Fixp，把结果落到 ws2/ws3。`Fixp` 是 Fixpipe 的封装：把 L0C 的累加结果搬出去，不是计算。AB 走 NZ→ND 写 ws2；A2 保持 NZ 写 ws3。所以只在最后调一次。
+只有 ws1 跨核共享，所以只有它需要 flag 握手；UB、L1、L0 的 ping-pong 都在核内。
 
-`x·Wᵀ` 是混合投影，用 hc\_fn；`x·xᵀ` 不用 hc\_fn，只取 Gram 对角线，给 Part 2 算 `r`。为什么要这个 `r`、为什么用 matmul 算平方和，见 4.2.3。
+按 tiling：`ws2 = cubeBlockDimK × bs × RoundUp(hcMix, 128)`；`ws3 = cubeBlockDimK × RoundUp(bs, 16) × SQUARE_SUM_SIZE`（`SQUARE_SUM_SIZE = 16`）。
 
-**为什么 AB 要 NZ→ND，A2 不用。** L0C 是 cube 的 NZ（16×16 fractal）布局；Part 2 读 ws2 时按 token 行取 24 列，ND 行主序最省事，Fixpipe 在搬出时顺手转，不用额外 kernel。ws3 保持 NZ，因为 `CalcRsqrt` 直接用 16×16 对角 mask 取平方和，转成 ND 反而多一步。
+Part 2 把 3 段相加，得到完整的 `r` / `pre` / `post` / `comb` / `y`：**cube 在 K 上分家，Part 2 在 K 上团圆。** 代价是多一份 x 的 fp32 副本（每 token 约 114.7 KB），换来 Part 2 纯 vector、不与 cube 抢流水；具体见 4.2.3。
 
-**L1 → L0 → L0C 怎么搬。** A1/B1 在 L1；每个 Mmad 前用 `LoadData` 搬到 L0A/L0B：`x·Wᵀ` 是 A1→L0A、B1→L0B；`x·xᵀ` 是 A1→L0A、A1→L0B（同一份 x 既当左操作数也当右操作数）。Mmad 结果累加到 L0C；最后 Fixp 把 L0C 写回 ws2/ws3。
+###### AIV 怎么分
 
-一句话：x 从 ws1、hc\_fn 从 GM 先搬到 L1 的 A1/B1，再按 `k=32` 碎片进 L0A/L0B；`Mmad` 把这一碎片的部分和累加到 L0C；下一块覆盖 L1/L0，L0C 不清零。
+一个 AIC 的 256 行由配对的 2 个 AIV 平分：`mVectorLength = (256 + 1) / 2 = 128`，AIV0 管 rows 0–127、AIV1 管 rows 128–255（`blockIdx / 2` 对到 AIC，奇偶决定拿前半还是后半）；每拍 1024 列，两边各写 ws1 同一槽里自己的行段。核内按 `stage1MFactor ≈ 16` 行一批，cast 与写 ws1 的过程见 4.2.3 的 2.1。
 
-**L1 到 L0 再切 32。** L1 的 A1 `(256,128)` 和 B1 `(24,1024)` 都不是整块进 L0；每个 Mmad 只搬 `k=32` 的碎片：A1→L0A `(256,32)`，B1→L0B `(24,32)`。一个 128 块分 4 步（`k=0/32/64/96`），4 步依次累加到 L0C。`x·xᵀ` 还要把同一份 A1 再搬一份到 L0B 当右操作数。L0A/L0B 双槽，下一步搬的时候当前步在算。
+![一对 AIV 平分一个 AIC 的 256 行：各 cast 128 行写 ws1](images/hc_pre_part1_aiv_split.svg)
 
-![L1 → L0：128 列再切 4 个 32 列](images/hc_pre_l1_l0.svg)
+###### AIC 怎么分
 
-**为什么分两刀。** `cvLoopKSize=1024` 是 AIV 和 AIC 的交接/同步粒度；`kL1=128` 是 L1 的取数粒度。1024 = 8×128：AIV 一次写满一拍，AIC 再按 128 自己切；flag 和等待每 1024 列才一次，cast/DMA 也是大块。若一拍改成 128，同步会多 8 倍、ws1 槽从 1MB 降到 128KB，AIV/AIC 都更碎。AIV 写下一拍时，AIC 可以算当前拍，ws1 双槽 overlap。计算细节在 4.2.3 展开。
+**总体：一个 AIC 的切分。** 一个 AIC 拿到 `x (256, 9728)` 与 `hc_fn (24, 9728)`，按三级粒度往下切：K 按 1024 切拍（交接），每拍按 128 切 8 块（L1 取数，尾拍 4 块），每块按 `k = 32` 切 4 步（Mmad）。M 按 16（`BLOCK_CUBE`）对齐，K 必须能被 32 整除。L0C 跨拍累加，只在 K 段末尾 `Fixp` 一次。
 
-**四层双缓冲，别混。** 每一级都有自己的 ping-pong：
+![一个 AIC 的切分：10 拍 × 8 块 × 4 步 × 2 个 Mmad](images/hc_pre_part1_aic_split.svg)
 
-| 缓冲 | 谁写 → 谁读 | 重叠什么 |
-| --- | --- | --- |
-| UB `xQue` / `mmInQue`（AIV 内，2 buffer） | GM → UB → ws1 | 搬第 i+1 批 vs 转/写第 i 批 |
-| ws1（GM）双槽 | AIV → AIC | 写下一拍 vs 算当前拍 |
-| L1 A1/B1 双槽 | GM/ws1 → Mmad | 搬下一块 128 vs 算当前块 |
-| L0A/L0B 双槽 | L1 → Mmad | 搬下一片 32 vs 算当前片 |
+**第一级：ws1 → L1 的 A1、GM → L1 的 B1。** 两者粒度不同：A1 按块搬，ws1 里一块 `(256, 128)` fp32（128 KB）进 L1；B1 按拍搬，hc_fn 的 `(24, 1024)` 整拍一次进 L1（NZ 补齐成 32 行，128 KB）。L1 里 A1/B1 各双槽；整段 A1 约 9.5 MB，L1 放不下，所以只能逐块取。
 
-这四层落在三种存储上：UB 在 AIV 核内、ws1 在 GM、L1/L0 在 cube 内——**只有 ws1 是跨核共享的**，所以也只有它需要一对 flag 握手。
+**第二级：L1 → L0 的碎片。** 每个 Mmad 只搬 `k = 32`：A1 → L0A `(256, 32)`，B1 → L0B `(24, 32)`；`x·xᵀ` 的右操作数复用同一份 A1，由 `LoadAToL0B` 重排进 L0B。一块 128 分 4 步（`k = 0/32/64/96`），L0A / L0B 各 2 槽。
 
-L0C 不是双缓冲：A2/AB 各占一块独立累加器，最后各 Fixp 一次。
+**第三级：L0C 的两个累加器。** A2（Gram，`256×16`）与 AB（logits，`256×24`，偏移 `256×16` 起）各一块，跨拍累加，K 段末尾 `Fixp` 一次：AB 走 NZ→ND 写 ws2，A2 保持 NZ 写 ws3。
 
-**ws：Cube → Vector 的交接。** 三块 workspace 把 Cube 的部分和交给 Part 2：
+容量账：L1 512 KB 被 A1 / B1 各 256 KB（各 2 槽 × 128 KB）占满，L0A / L0B 各 64 KB，L0C 申请 64 KB。三级怎么搬、Mmads 怎么发、Fixp 与握手细节，见 4.2.3 的 2.2。
 
-| 张量  | shape              | 说明                            |
-| --- | ------------------ | ----------------------------- |
-| ws1 | `(256, 1024)` fp32 | AIV cast 好的 x 切片；每 AIC 每拍，双缓冲 |
-| ws2 | `[3][2048][128]`   | 24 列 logits 的 K 段部分和；前 24 列有效 |
-| ws3 | `[3][2048][16]`    | 平方和的 K 段部分和；只有对角有效            |
+##### Part 2：48 AIV 按行
 
-- **ws1**：AIV 把 bf16 cast 成 fp32 的 `x` 切片，AIC 读它进 L1。`(256, 1024)` 是**一个 AIC 的一拍**，双缓冲两槽；24 个 AIC 各有一份。
-- **ws2**：每个 K 段的 24 列 logits 部分和。`[3][2048][128]`：3 = K 段数（`cubeBlockDimK`），2048 = token 数，128 = 24 列按 512 B 对齐后的行距（前 24 列有效）。
-- **ws3**：每个 K 段的平方和部分和。`[3][2048][16]`：16 = 16×16 平方和 tile 的宽度，只有对角线是有效的 token 平方和。`[2048][16]` 只是 2048 行 × 16 列的存储；每 16 行摞起来才是一个 16×16 Gram 矩阵，不是每个 token 一个矩阵。每个 token 存 16 个 float（tile 的一行），只有对角是该 token 的 `Σx²`，非对角是 token 间点积，Part 2 丢弃。16 行一组取对角，不是把这 16 个值相加；每个 token 各取自己的对角，再把同一个 token 在 3 个 K 段上的部分和相加。
+Part 2 全部跑在 48 个 AIV 上（AIC 直接返回）；输入是 ws2/ws3 与 x，输出 `r / pre / post / comb / y`，都按 token 行切。
 
-按 tiling 公式：`ws2 = cubeBlockDimK × bs × RoundUp(hcMix, 128)`；`ws3 = cubeBlockDimK × RoundUp(bs, 16) × SQUARE_SUM_SIZE`，其中 `SQUARE_SUM_SIZE = 16`。
+###### 总体切分
 
-方向别搞反：ws1 是 AIV 写、AIC 读；ws2/ws3 是 AIC 写、AIV 读。
+先按 TilingKey 选跑法（条件是 `bs`，本文 `bs = T`）：
 
-Part 2 把 3 段加起来，得到完整的 `r` / `pre` / `post` / `comb` / `y`。一句话：**cube 在 K 上分家，Part 2 在 K 上团圆。** 具体怎么用见 4.2.3。
+| TilingKey | 条件 | 跑法 | 调度 |
+| --- | --- | --- | --- |
+| key 0 | `bs > 32`（本文 T=2048） | MPMD：pre/post 组跑 `ProcessPrePost`，Sinkhorn 组跑 `ProcessSinkhorn`；`p = 37` 个 AIV 给 pre/post、`48-p = 11` 个给 Sinkhorn | `SetScheduleMode(1)`（batch mode），两组独立调度 |
+| key 1 | `bs ≤ 32` | SPMD：48 个 AIV 都跑 `ProcessOriginal`，只是行不同 | 默认 0 |
+| key 2 | 有 `pre_mix`（V4 不走） | 走 `CalcPremixPart2Tiling` 的切法 | — |
 
-两段式的代价：多一份 `x` 的 fp32 副本，每 token 约 114.7 KB 的写与读；换来 Part 2 是纯 vector，不与 cube 抢流水。
+**p 怎么定。** 两组的活不一样重，不能把 48 个核对半分：pre/post 组每行要把 7168 维扫一遍（算 `y`），Sinkhorn 组每行只做 4×4 的几轮归一。源码用两个系数估工分——pre/post 一行 `3d`（3×7168 = 21504），Sinkhorn 一行 `64·hcMult·(iters+4)`（64×4×24 = 6144），前者约重 3.5 倍。
 
-`ws2` 的行距是 128 而不是 24：cube 落盘按 512 B 缓存行对齐，Part 2 搬回来得按 128 跨。
+`CalcVectorCoreNum` 从 1 到 47 枚举 p，每种分法算"最慢那组要多久"（每核行数向上取整 × 每行工分），挑最慢那组用时最短的。T=2048 时 **p = 37**：37 个核各 56 行 ≈ 1.20M，11 个核各 187 行 ≈ 1.15M，两组几乎同时收工；若对半分（24/24），pre/post 组每核 86 行要 1.85M，会明显拖后腿。
 
-**Vector 侧切分。** Cube 的结果经 ws2/ws3 交给 Part 2；Part 2 不在 AIC 上，只用 48 个 AIV。先看 AIV 上算什么：
+两组跑的是不同代码（MPMD，P = Program），所以 `SetScheduleMode(1)` 让每核自己跑，不互相等。
 
-| 计算     | 公式                                                   | 输出             |
-| ------ | ---------------------------------------------------- | -------------- |
-| `r`    | $1/\sqrt{\frac{1}{k}\sum_j x_{i,j}^2+\epsilon}$      | `(2048,)`      |
-| `pre`  | $\sigma(r s_0 m + b_0)+\epsilon$                     | `(2048, 4)`    |
-| `post` | $2\sigma(r s_1 m + b_1)$                             | `(2048, 4)`    |
-| `comb` | $\mathrm{Sinkhorn}(\mathrm{softmax}(m r s_2 + b_2))$ | `(2048, 4, 4)` |
-| `y`    | $\sum_j \mathrm{pre}_j x_j$                          | `(2048, 7168)` |
+AIV 上算什么、从哪来、切成什么样：
+
+| 计算 | 公式 | 输入（切前） | 中间 | 输出（切后） |
+| --- | --- | --- | --- | --- |
+| `r` | $1/\sqrt{\frac{1}{k}\sum_j x_{i,j}^2+\epsilon}$ | ws3 `[3][2048][16]` | 跨段求和 + 取对角 → `(2048,)` | `(2048,)`，每 token 1 个 |
+| `pre` | $\sigma(r s_0 m + b_0)+\epsilon$ | ws2 `[3][2048][128]` | `mixes (2048, 24)` | `(2048, 4)`，4 行一块 `(4, 4)` |
+| `post` | $2\sigma(r s_1 m + b_1)$ | ws2 `[3][2048][128]` | `mixes (2048, 24)` | `(2048, 4)`，4 行一块 `(4, 4)` |
+| `comb` | $\mathrm{Sinkhorn}(\mathrm{softmax}(m r s_2 + b_2))$ | `mixes[:, 8:24]` `(2048, 16)` | `(2048, 4, 4)` | `(2048, 4, 4)`，64 行一块 `(64, 16)` |
+| `y` | $\sum_j \mathrm{pre}_j x_j$ | x `(2048, 4, 7168)` + pre `(2048, 4)` | `(2048, 7168)` | `(2048, 7168)`，1 token × `(1, 3584)` |
 
 `m` 是 `mixes` 里对应的列：`pre` 用前 4 列，`post` 用第 4–7 列，`comb` 用第 8–23 列；`mixes` 是 ws2 跨 3 个 K 段求和后的 `(2048, 24)`。
 
-再看这些计算的输入、中间量和切分后的 shape：
+- **pre/post 组**：37 个 AIV（`blockIdx 0…36`），每核连续 `ceil(2048 / 37) = 56` 行（最后一核 `2048 − 36 × 56 = 32` 行）；核内 UB 按容量分批搬入计算，一批 4 行。产出 `pre (rows,4)`、`post (rows,4)`、`y (rows,7168)`。
+- **Sinkhorn 组**：11 个 AIV（`blockIdx 37…47`），每核连续 `ceil(2048 / 11) = 187` 行（最后一核 `2048 − 10 × 187 = 178` 行）；核内 UB 分批搬入计算，一批 64 行。产出 `combFrag (rows,16)`，即每 token 一个 4×4。
 
-| 计算         | 输入（切前）                                | 中间                    | 输出（切后）               |
-| ---------- | ------------------------------------- | --------------------- | -------------------- |
-| `r`        | ws3 `[3][2048][16]`                   | 跨段求和 + 取对角 →`(2048,)` | 每 token 1 个          |
-| `pre/post` | ws2 `[3][2048][128]`                  | `mixes (2048, 24)`    | 4 行一块 `(4, 4)`       |
-| `comb`     | `mixes[:, 8:24]` `(2048, 16)`         | `(2048, 4, 4)`        | 64 行一块 `(64, 16)`    |
-| `y`        | x `(2048, 4, 7168)` + pre `(2048, 4)` | `(2048, 7168)`        | 1 token ×`(1, 3584)` |
+每核都先读 ws3 对角得 `r`，再读 ws2 自己那段列（0–7 或 8–23）；具体怎么算见 4.2.3。
 
-Vector 侧先按 TilingKey 选跑法：
+![48 个 AIV 怎么分 ws2/ws3：左边输入、中间按行分组、右边输出](images/hc_pre_vector_split.svg)
 
-![TilingKey 怎么选](images/hc_pre_tilingkey.svg)
-
-源码里这个条件是 `bs`；本文 3D 路径 `bs = T`。T=2048 走 key 0：pre/post 每行约 `3d`，Sinkhorn 每行约 `64·hcMult·(iters+4)`，`CalcVectorCoreNum` 在 48 个 AIV 上枚举 1…47，取 `max(两组延迟)` 最小、其次最平衡的点；两组跑不同代码路径，所以 `SetScheduleMode(1)`（batch mode）让各核独立调度；key 1 不设，等价于 0。
-
-**MPMD 的 P 是 Program。** key 0 的 pre/post 组跑 `ProcessPrePost`，Sinkhorn 组跑 `ProcessSinkhorn`，两组代码不同，所以是 MPMD；key 1 所有 AIV 都跑 `ProcessOriginal`，只是行不同，所以是 SPMD。
-
-![Vector 侧切分：48 个 AIV 怎么分行](images/hc_pre_vector_split.svg)
-
-T=2048 走 key 0 时：pre/post 组 `p` 个 AIV，4 行一块，`2048/4 = 512` 块；Sinkhorn 组 `48-p` 个 AIV，64 行一块，`2048/64 = 32` 块；`p` 由 `CalcVectorCoreNum` 枚举行。`y` 逐 token，7168 列分 2 个 3584 半块。key 1（T ≤ 32）则 48 个 AIV 都走 `ProcessOriginal`，每核顺序做完四步。
-
-TilingKey 是 tiling 与 kernel 的分支契约：tiling 按 `bs`、`pre_mix` 选好 key 并 `SetTilingKey`，kernel 入口用 `TILING_KEY_IS` 选对应实现；每个 key 可以有自己的核划分、workspace 和模板实例（`Part2<T,false>` / `<T,true>`），不必在热路径里做运行时分支。
+**TilingKey 是契约。** tiling 按 `bs`、`pre_mix` 选 key，kernel 入口用 `TILING_KEY_IS` 选实现；每个 key 可有自己的核划分、workspace 与模板实例（`Part2<T,false>` / `<T,true>`），热路径不做运行时分支。
 
 #### 4.2.3 hc\_pre kernel 计算
+
+切分（谁拿哪块、每块多大、结果放哪）在 4.2.2 已经定完；本节只讲 kernel 拿到这些切分之后怎么算。
 
 **先看分工。** Cube 和 Vector 不是“谁更快”，而是两类指令、两套数据通路：
 
@@ -1147,6 +1085,8 @@ InitBuffer(l0cBuffer,  64 * 1024);   // L0C：只申请 64 KB（放 A2 + AB 够�
 - **L0B 两槽装同一片的两个来源，角色固定不互换**：槽 0 永远是 A1 的 `256×32`（A2 的 B）；槽 1 永远是 B1 的 `24×32`（AB 的 B，按 16 行对齐后存成 `32×32` = 4 KB）。因为每片正好两次装载（`LoadAToL0B` 一次、`LoadBToL0B` 一次），`l0bLoopIdx_` 每片加 2，奇偶始终不变——槽 0 恒对应 A2、槽 1 恒对应 AB。**它不是用来 overlap 的双缓冲**：两个槽装的是两份**同时在用**的不同数据（A2 的 B 和 AB 的 B 必须同时存在），而真正的流水重叠来自 L1 的 A1 双槽和 L0A 的两槽；
 - **L0C 是累加器**：A2 占 `[0, 16 KB)`、AB 占 `[16 KB, 48 KB)`；n=24 按 16 补齐成 32 列，所以 AB 实际占 32 KB。两块地址不重叠；硬件 128 KB，这里只申请 64 KB。
 
+![L1 → L0：128 列再切 4 个 32 列](images/hc_pre_l1_l0.svg)
+
 **一张表把分配、对齐前后、实际占用对齐。**
 
 | 缓冲 | 分配 | 对齐前 shape | 存储 shape（NZ） | 实际占用 |
@@ -1379,6 +1319,8 @@ Process()
 
 **A. `ProcessPrePost()`：pre / y / post**
 
+![pre/post 组：r 与 m 先算，pre 后逐行算 y，批末统一 post](images/hc_pre_part2_prepost.svg)
+
 **A1. `CalcRsqrt` → `r`**
 
 ![A1 r：ws3 跨段求和 → 取对角 → 逆均方根](images/hc_pre_part2_r.svg)
@@ -1411,6 +1353,8 @@ ws2 的前 8 列按 K 段搬进 UB（`CopyInWithOuterFor` 一次抓 `curRowFacto
 同一批行、同一块 UB 的第二块平面，用 `s₁` / `b₁`，`ProcessPost`（[hc\_pre\_base.h:L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）与 `ProcessPre` 只差最后一步是 `× 2` 而不是 `+ ε`。它传 `needBrc = false` 是**依赖**而不是开关——复用 A2 里已经广播好的 `r`（同一块 UB），两个调用的顺序不能换。`post` 乘 2 后落在 $(0, 2)$，中心约 1，覆盖削弱到 0、增强到 2 倍。
 
 **B. `ProcessSinkhorn()`：comb**
+
+![Sinkhorn 组：16 列跨段求和 → softmax → 行列交替归一](images/hc_pre_part2_sinkhorn.svg)
 
 **B1. `CalcRsqrt` → `r`**
 
