@@ -1,0 +1,22 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc.md
+  s_ca807f3e6e4687::t_1fbd844a77c1d1 580-585,587-588,591-601
+  s_ca807f3e6e4687::t_95f774e04c771c 558,561-579,586,602-603
+  s_ca807f3e6e4687::t_01432bb77ad200 671
+  s_ca807f3e6e4687::t_30ca60a05f723f 604-606
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02320bb357ca57f790f1a7fd10772516498fb5bb",
+  "prompts": {},
+  "sessions": {
+    "s_ca807f3e6e4687": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0c7cd1dc-d491-4312-bb52-1e0345654965",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
