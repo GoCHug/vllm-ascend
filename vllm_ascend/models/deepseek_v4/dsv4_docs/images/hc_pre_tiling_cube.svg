@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#ffffff"/>
+<text x="600" y="40" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a">Part 1 · cube：x 与 hc_fnᵀ 的切分</text>
+<text x="600" y="68" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" fill="#64748b">x (2048, 28672) 切 8 × 3；hc_fnᵀ (28672, 24) 只沿 K 切三段，N = 24 不切</text>
+
+<text x="90" y="112" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">① x：M 切 8 块 × K 切 3 段</text>
+<text x="90" y="132" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">一格一个 AIC，8 × 3 = 24</text>
+
+<text x="165" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">K0 · 9728</text>
+<text x="327" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">K1 · 9728</text>
+<text x="489" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">K2 · 9216</text>
+
+<text x="78" y="190" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M0</text>
+<rect x="90" y="160" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="181" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 0</text>
+<text x="165" y="198" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="160" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="181" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 1</text>
+<text x="327" y="198" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="160" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="181" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 2</text>
+<text x="489" y="198" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="248" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M1</text>
+<rect x="90" y="218" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="239" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 3</text>
+<text x="165" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="218" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="239" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 4</text>
+<text x="327" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="218" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="239" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 5</text>
+<text x="489" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="306" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M2</text>
+<rect x="90" y="276" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="297" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 6</text>
+<text x="165" y="314" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="276" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="297" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 7</text>
+<text x="327" y="314" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="276" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="297" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 8</text>
+<text x="489" y="314" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="364" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M3</text>
+<rect x="90" y="334" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="355" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 9</text>
+<text x="165" y="372" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="334" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="355" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 10</text>
+<text x="327" y="372" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="334" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="355" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 11</text>
+<text x="489" y="372" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="422" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M4</text>
+<rect x="90" y="392" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="413" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 12</text>
+<text x="165" y="430" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="392" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="413" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 13</text>
+<text x="327" y="430" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="392" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="413" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 14</text>
+<text x="489" y="430" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="480" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M5</text>
+<rect x="90" y="450" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="471" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 15</text>
+<text x="165" y="488" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="450" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="471" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 16</text>
+<text x="327" y="488" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="450" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="471" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 17</text>
+<text x="489" y="488" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="538" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M6</text>
+<rect x="90" y="508" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="529" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 18</text>
+<text x="165" y="546" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="508" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="529" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 19</text>
+<text x="327" y="546" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="508" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="529" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 20</text>
+<text x="489" y="546" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="78" y="596" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#475569">M7</text>
+<rect x="90" y="566" width="150" height="50" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="165" y="587" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 21</text>
+<text x="165" y="604" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#1e3a8a">256 × 9728</text>
+<rect x="252" y="566" width="150" height="50" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="327" y="587" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#9a3412">AIC 22</text>
+<text x="327" y="604" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#7c2d12">256 × 9728</text>
+<rect x="414" y="566" width="150" height="50" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="489" y="587" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#166534">AIC 23</text>
+<text x="489" y="604" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#14532d">256 × 9216</text>
+
+<text x="582" y="380" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">×</text>
+
+<text x="630" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">hc_fnᵀ (28672, 24)</text>
+<rect x="606" y="160" width="48" height="155" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<rect x="606" y="315" width="48" height="155" rx="5" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<rect x="606" y="470" width="48" height="146" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="672" y="241" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#1e40af">K0 权重 · 9728 × 24</text>
+<text x="672" y="396" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#9a3412">K1 权重 · 9728 × 24</text>
+<text x="672" y="547" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534">K2 权重 · 9216 × 24</text>
+<text x="630" y="632" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#94a3b8">24 列很窄，图上不按真实比例</text>
+
+<rect x="790" y="160" width="350" height="400" rx="11" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="808" y="188" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">每核算一块</text>
+<text x="808" y="214" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">一块 x (256, K段) × 该段权重 (K段, 24)</text>
+<text x="808" y="236" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">→ 24 列 logits，按 K 段存部分和</text>
+<line x1="808" y1="254" x2="1122" y2="254" stroke="#e2e8f0" stroke-width="1.2"/>
+<text x="808" y="278" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">M 轴：mDimNum = min(24, ceil(2048/256)) = 8</text>
+<text x="808" y="300" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">singleCoreM = RoundUp(2048 / 8, 16) = 256</text>
+<text x="808" y="326" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">K 轴：kDimNum = 24 / 8 = 3</text>
+<text x="808" y="348" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">splitKSize = RoundUp(28672 / 3, 256) = 9728</text>
+<text x="808" y="370" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">K2 尾段 = 28672 − 2 × 9728 = 9216</text>
+<line x1="808" y1="388" x2="1122" y2="388" stroke="#e2e8f0" stroke-width="1.2"/>
+<text x="808" y="412" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">hc_fn 的 24 行不切：</text>
+<text x="808" y="434" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">0–3 → pre，4–7 → post，8–23 → comb</text>
+<text x="808" y="456" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">hc_base 同样按 4 / 4 / 16 分</text>
+
+<text x="600" y="676" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#94a3b8">K 只切 3 段、N = 24 不动；三段结果由 Part 2 跨段相加</text>
+</svg>
