@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620">
+<rect width="1200" height="620" fill="#ffffff"/>
+<text x="600" y="34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">MmadAB：256×32 × 32×32（k×n，24 列有效），1 条</text>
+<text x="600" y="58" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#64748b">B 为 L0B 转置后的计算形态；输出 256×32 中前 24 列有效</text>
+
+<rect x="24" y="84" width="1152" height="416" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+<text x="46" y="110" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0369a1">MmadAB · 整块一条，B 取转置后的形态</text>
+<text x="46" y="130" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="400" fill="#64748b">A 是 16 片叠起的 256 行；B 补齐到 32 行，转置后一次乘完</text>
+
+<text x="90" y="140" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#1d4ed8">L0A · 256×32（m×k）</text>
+<rect x="90" y="150" width="80" height="300" fill="#dbeafe" stroke="#93c5fd" stroke-width="1"/>
+<line x1="90" y1="168.75" x2="170" y2="168.75" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="187.5" x2="170" y2="187.5" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="206.25" x2="170" y2="206.25" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="225" x2="170" y2="225" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="243.75" x2="170" y2="243.75" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="262.5" x2="170" y2="262.5" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="281.25" x2="170" y2="281.25" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="300" x2="170" y2="300" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="318.75" x2="170" y2="318.75" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="337.5" x2="170" y2="337.5" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="356.25" x2="170" y2="356.25" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="375" x2="170" y2="375" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="393.75" x2="170" y2="393.75" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="412.5" x2="170" y2="412.5" stroke="#93c5fd" stroke-width="0.6"/>
+<line x1="90" y1="431.25" x2="170" y2="431.25" stroke="#93c5fd" stroke-width="0.6"/>
+<text x="130" y="470" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1d4ed8">16 片 × 16×32</text>
+
+<text x="215" y="298" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="18" font-weight="700" fill="#64748b">×</text>
+
+<text x="260" y="180" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#9a3412">L0B 转置后 · 32×32（k×n）</text>
+<rect x="260" y="190" width="180" height="180" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<rect x="260" y="190" width="135" height="180" fill="#ffedd5"/>
+<line x1="395" y1="190" x2="395" y2="370" stroke="#c2410c" stroke-width="1.2" stroke-dasharray="5 3"/>
+<text x="327" y="272" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#9a3412">24 列有效</text>
+<text x="327" y="290" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#c2410c">k = 32，n = 24</text>
+<text x="417" y="272" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8" fill="#9a3412" transform="rotate(90 417 272)">8 列补零</text>
+<text x="350" y="390" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#9a3412">仅画转置后的计算形态</text>
+
+<text x="500" y="298" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="18" font-weight="700" fill="#64748b">=</text>
+
+<text x="540" y="140" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534">L0C · 256×32</text>
+<rect x="540" y="150" width="180" height="300" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.2"/>
+<rect x="540" y="150" width="135" height="300" fill="#dcfce7"/>
+<line x1="675" y1="150" x2="675" y2="450" stroke="#16a34a" stroke-width="1.2" stroke-dasharray="5 3"/>
+<text x="607" y="292" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534">24 列有效</text>
+<text x="607" y="310" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#15803d">256×24</text>
+<text x="697" y="292" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8" fill="#15803d" transform="rotate(90 697 292)">8 列补齐</text>
+<text x="630" y="470" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#166534">跨拍累加 → L0C·AB</text>
+
+<text x="780" y="180" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">1 条 Mmad</text>
+<text x="780" y="206" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">A = L0A 256×32（m×k）</text>
+<text x="780" y="228" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">B = L0B 转置后 32×32（k×n）</text>
+<text x="780" y="250" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">→ C = 256×32（24 列有效）</text>
+<text x="780" y="280" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0369a1">m = 256，n = 24，k = 32</text>
+<text x="780" y="304" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">整块一次乘完，不再按 16 行切</text>
+<text x="780" y="326" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">按 16 行切只会多 16 倍指令</text>
+<text x="780" y="350" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">精度：HF32，误差正负相消（~3e-6）</text>
+<text x="780" y="374" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="400" fill="#475569">落点：L0C 偏移 16 KB；Fixp NZ → ND 落 ws2</text>
+
+<text x="48" y="530" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">C⁽ᴬᴮ⁾ += X · Wᵀ，X ∈ ℝ²⁵⁶ˣ³²，W ∈ ℝ²⁴ˣ³²，C⁽ᴬᴮ⁾ ∈ ℝ²⁵⁶ˣ²⁴</text>
+<text x="48" y="556" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">L0B 以 n×k 存 32×32（24 行有效），图中只画转置后 k×n 的形态（24 列有效）；结果在 L0C 占 256×32</text>
+<text x="48" y="580" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#64748b">跨拍累加；末拍 Fixp 时 NZ → ND（行距 128）落 ws2；与 A2 的 [0, 16 KB) 不重叠</text>
+</svg>

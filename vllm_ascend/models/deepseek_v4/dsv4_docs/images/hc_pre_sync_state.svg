@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700" viewBox="0 0 1100 700">
+<rect width="1100" height="700" fill="#ffffff"/>
+
+<text x="550" y="36" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="21" font-weight="700" fill="#0f172a">双槽状态流转与槽位奇偶</text>
+<text x="550" y="60" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#64748b">每块缓冲 2 槽：空 / 满 两个方向各一套计数，任何时刻 empty + full = 2</text>
+
+<text x="60" y="104" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">一、单个槽的状态机</text>
+
+<rect x="70" y="126" width="170" height="72" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="155" y="154" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">空 EMPTY</text>
+<text x="155" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">Init 预置：2 个</text>
+<text x="155" y="188" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">empty 计数可被消费</text>
+
+<rect x="330" y="126" width="170" height="72" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="415" y="154" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">写入中</text>
+<text x="415" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">MTE2 / MTE1 搬入</text>
+<text x="415" y="188" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">槽被占用，不可重入</text>
+
+<rect x="590" y="126" width="170" height="72" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="675" y="154" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">满 FULL</text>
+<text x="675" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">S(满) 已置位</text>
+<text x="675" y="188" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">full 计数 +1</text>
+
+<rect x="850" y="126" width="180" height="72" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="940" y="154" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">读取中</text>
+<text x="940" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">MTE1 装载 / Cube 计算</text>
+<text x="940" y="188" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">槽仍被占用，不可覆写</text>
+
+<line x1="240" y1="162" x2="330" y2="162" stroke="#2563eb" stroke-width="1.6"/>
+<polygon points="330,162 320,157 320,167" fill="#2563eb"/>
+<text x="285" y="150" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" font-weight="700" fill="#2563eb">W(空) 放行</text>
+<text x="285" y="178" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">消费者先等</text>
+
+<line x1="500" y1="162" x2="590" y2="162" stroke="#2563eb" stroke-width="1.6"/>
+<polygon points="590,162 580,157 580,167" fill="#2563eb"/>
+<text x="545" y="150" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" font-weight="700" fill="#2563eb">S(满)</text>
+<text x="545" y="178" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">搬完才置位</text>
+
+<line x1="760" y1="162" x2="850" y2="162" stroke="#ea580c" stroke-width="1.6"/>
+<polygon points="850,162 840,157 840,167" fill="#ea580c"/>
+<text x="805" y="150" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" font-weight="700" fill="#ea580c">W(满) 放行</text>
+<text x="805" y="178" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">算完/读完</text>
+
+<path d="M 940 198 L 940 226 L 155 226 L 155 198" fill="none" stroke="#ea580c" stroke-width="1.6"/>
+<polygon points="155,198 150,208 160,208" fill="#ea580c"/>
+<text x="548" y="242" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" font-weight="700" fill="#ea580c">S(空) 还槽 → 下一轮 W(空)</text>
+
+<text x="70" y="268" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">满方向（①②）不预置：开场无数据，只能等第一次搬完；空方向（③④）必须预置，否则第一个 W(空) 永久阻塞。</text>
+
+<line x1="60" y1="284" x2="1040" y2="284" stroke="#e2e8f0" stroke-width="1.4"/>
+
+<text x="60" y="312" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">二、三类槽的奇偶规律</text>
+
+<text x="60" y="342" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#1e40af">L1 · A1（逐块交替，真双缓冲）</text>
+<rect x="60" y="352" width="230" height="34" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.1"/>
+<text x="175" y="374" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">块0 · 槽0（2+0）</text>
+<rect x="296" y="352" width="230" height="34" rx="4" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.1"/>
+<text x="411" y="374" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">块1 · 槽1（2+1）</text>
+<rect x="532" y="352" width="230" height="34" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.1"/>
+<text x="647" y="374" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">块2 · 槽0</text>
+<rect x="768" y="352" width="230" height="34" rx="4" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.1"/>
+<text x="883" y="374" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">块3 · 槽1 …</text>
+<text x="60" y="404" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">每拍 8 块（偶数）→ 下一拍又从槽 0 开始；槽号 = 块序号 % 2</text>
+
+<text x="60" y="436" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#9a3412">L0A（逐片交替，真双缓冲）</text>
+<rect x="60" y="446" width="230" height="34" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.1"/>
+<text x="175" y="468" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">片0 · 槽0（3+0）</text>
+<rect x="296" y="446" width="230" height="34" rx="4" fill="#fff7ed" stroke="#fdba74" stroke-width="1.1"/>
+<text x="411" y="468" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">片1 · 槽1（3+1）</text>
+<rect x="532" y="446" width="230" height="34" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.1"/>
+<text x="647" y="468" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">片2 · 槽0</text>
+<rect x="768" y="446" width="230" height="34" rx="4" fill="#fff7ed" stroke="#fdba74" stroke-width="1.1"/>
+<text x="883" y="468" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">片3 · 槽1 …</text>
+<text x="60" y="498" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">每块 4 片（偶数）→ 每个块都从槽 0 起；槽号 = 片序号 % 2；A 槽要等 A2 + AB 都算完才释放</text>
+
+<text x="60" y="530" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#166534">L0B（两槽角色固定，不是双缓冲）</text>
+<rect x="60" y="540" width="460" height="34" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.1"/>
+<text x="290" y="562" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#166534">槽0 恒 = MmadA2 的 B（源 A1 片，id 5）</text>
+<rect x="532" y="540" width="466" height="34" rx="4" fill="#f0fdf4" stroke="#86efac" stroke-width="1.1"/>
+<text x="765" y="562" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#166534">槽1 恒 = MmadAB 的 B（源 B1 片，id 6）</text>
+<text x="60" y="592" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">每片两槽同时在用，各自算完各自释放：A2 后 S(5)，AB 后 S(6)；不存在「槽 0/1 轮换」</text>
+
+<line x1="60" y1="608" x2="1040" y2="608" stroke="#e2e8f0" stroke-width="1.4"/>
+
+<rect x="60" y="622" width="480" height="62" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
+<text x="76" y="644" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#166534">计数守恒</text>
+<text x="76" y="662" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">任一缓冲：empty + full = 2；Init 后 empty = 2、full = 0；每拍结束回到该状态。</text>
+<text x="76" y="676" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">跨核：empty(9) + full(8) = 2，开场 AIC Set(9)×2，收尾 AIV Wait(9)×2。</text>
+
+<rect x="560" y="622" width="480" height="62" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.2"/>
+<text x="576" y="644" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#b91c1c">最容易踩的两处</text>
+<text x="576" y="662" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">① 把 L0B 当双缓冲做重叠 → 读到未装载的 B；</text>
+<text x="576" y="676" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">② 在 MmadA2 后提前释放 L0A → AB 读到被覆盖的 A。</text>
+</svg>
