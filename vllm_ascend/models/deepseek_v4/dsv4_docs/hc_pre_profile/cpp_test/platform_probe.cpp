@@ -1,7 +1,7 @@
 // platform_probe.cpp — 查 Ascend910_9382（A3）的片上存储
 //
 //   左：data/platform_config/Ascend910_9382.ini 里的 [SoCInfo] / [AICoreSpec] 规格值
-//   右：PlatformAscendC::GetCoreMemSize 返回值（CANN 运行时给算子可用的量，tiling 用的就是它）
+//   右：PlatformAscendC::GetCoreMemSize 返回值（当前平台实际可用，tiling 必须以它为准）
 #include "platform/platform_ascendc.h"
 
 #include <cstdint>
@@ -116,7 +116,7 @@ int main()
     printf("ini  = %s%s\n", iniPath.c_str(), ini.empty() ? "   <未找到>" : "");
     printf("核数   AIC = %u    AIV = %u\n\n", plat->GetCoreNumAic(), plat->GetCoreNumAiv());
 
-    printf("%-6s %14s %16s %12s\n", "存储", "ini 规格", "runtime 可用", "差");
+    printf("%-6s %14s %16s %12s\n", "存储", "ini 规格", "接口返回", "差");
     printf("--------------------------------------------------\n");
     for (const Row &row : kRows) {
         uint64_t usable = 0;

@@ -808,7 +808,7 @@ ProcessMChunk()                                 L100     一拍 = 1024 列 K：A
 
 （`MTE2` = GM→UB 搬运，`V` = 向量计算，`MTE3` = UB→GM 搬运；`L###` 是 `hc_pre_m_k_split_core.h` 里的行号）
 
-UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是191.75 KB。UB 装不下一个 AIV 的 128 行，只能切批；而一行（1024 列）要占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`——输入 bf16、输出 fp32 各一份，还各配双缓冲。`191.75 ÷ 12 = 15.98`，向下取整得 **15**，所以 `stage1MFactor = 15`（[hc_pre_tiling.cpp:L650-L652](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L650-L652)）。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。每个 AIV 的 UB 分配如下：
+UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是191.75 KB。UB 装不下一个 AIV 的 128 行，只能切批；而一行（1024 列）要占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`——输入 bf16、输出 fp32 各一份，还各配双缓冲。`191.75 ÷ 12 = 15.98`，向下取整得 **15**，所以 `stage1MFactor = 15`（[hc_pre_tiling.cpp:L650-L652](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L650-L652)）,实际使用的UB为 180 KB。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。每个 AIV 的 UB 分配如下：
 
 ```text
 ┌──────────────────────────┬───────────────────────────┐

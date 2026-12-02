@@ -2,10 +2,18 @@
 
 一张表对照两个口径：
 
-| 口径 | 来源 |
-| --- | --- |
-| **ini 规格** | `data/platform_config/Ascend910_9382.ini` 的 `[SoCInfo]` / `[AICoreSpec]`，即物理规格 |
-| **runtime 可用** | `PlatformAscendC::GetCoreMemSize`，CANN 给算子可用的量（tiling 用的就是它） |
+| 口径 | 来源 | 性质 |
+| --- | --- | --- |
+| **ini 规格** | `data/platform_config/Ascend910_9382.ini` 的 `[SoCInfo]` / `[AICoreSpec]` | 安装包里的静态配置，仅离线参考 |
+| **接口返回** | `PlatformAscendC::GetCoreMemSize` | 当前平台实际可用的值，算子必须以它为准 |
+
+`PlatformAscendC::GetCoreMemSize` 是 CANN 提供的 Host API，在 tiling 阶段用代码调用
+（如 `ascendcPlatform.GetCoreMemSize(CoreMemType::UB, ub_size)`），返回当前平台**实际可用**的
+容量：已扣除硬件预留、SIMT DCache 等开销，是缓冲区规划唯一可信的数据源。
+
+ini 里的 `ub_size` / `l1_size` 只是静态配置值，可能对应工程样片、仿真平台或规划中的 SKU，
+不能直接当作真实芯片的可用值，也不应写进算子代码。本探针把两者并排打印，只为核对差异；
+实际写 tiling 时只认接口返回。
 
 ## 编译
 
@@ -18,6 +26,8 @@
 1. `PlatformAscendC::GetCoreMemSize` 的符号**不在 `libplatform.so`**，而在静态库
    `$CANN/lib64/libtiling_api.a`；只链 `-lplatform` 会 `undefined reference`。
 2. `libtiling_api.a` 依赖 `libunified_dlog`（`CheckLogLevel`），要补 `-lunified_dlog`。
+
+探针不跑 kernel，只在 host 侧调同一组 Host API，因此拿到值与 tiling 里调用完全一致。
 
 ## 运行
 
@@ -36,7 +46,7 @@ soc  = Ascend910_9382
 ini  = /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/data/platform_config/Ascend910_9382.ini
 核数   AIC = 24    AIV = 48
 
-存储     ini 规格   runtime 可用          差
+存储     ini 规格   接口返回            差
 --------------------------------------------------
 UB          192.00 KB        191.75 KB       -256 B
 L1          512.00 KB        511.75 KB       -256 B
@@ -67,7 +77,8 @@ constexpr uint64_t ASC_BT_SIZE  = 1 * 1024;
 ```
 
 其它 arch（1001 / 3002 / 3510）没有这个 `-256`，所以「只有 UB 和 L1 差 256 B、L0/BT/FB 不动」。
-编译期这个常量与 `GetCoreMemSize` 的返回值同源，数值才对得上。
+也就是说，本版本 CANN 的接口返回值恰好等于该 arch 的编译期常量；但接口本身还可能按运行状态
+再扣别的开销（如 SIMT 模式的 DCache），所以数值一律以 `GetCoreMemSize` 返回为准。
 
 **为什么要扣：UB 物理容量 ≠ 全部给用户。** 同一个头文件里 3510 的分支把保留区显式加回来：
 
@@ -85,7 +96,7 @@ constexpr uint64_t ASC_UB_SIZE = 248 * 1024
 | | UB | L1 |
 | --- | --- | --- |
 | 物理容量 | 192 KB | 512 KB |
-| CANN 预算常量 | 192 KB − 256 B | 512 KB − 256 B |
+| 接口可用值 | 192 KB − 256 B | 512 KB − 256 B |
 | kernel 实际用法 | tiling 按预算算行数 | 硬编码 `InitBuffer(…, 256*1024)` × 2 |
 | 结果 | 只够 15 行 | 铺满物理 512 KB，不受影响 |
 
@@ -112,3 +123,5 @@ constexpr uint64_t ASC_UB_SIZE = 248 * 1024
 ```
 
 **这 256 B 的预算扣减，最终体现为 9 条而不是 8 条 VCONV。**
+
+反过来，若拿 ini 的 196608 直接算 16 行，就会超出接口给的可用量——这正是 ini 不能进代码的原因。
