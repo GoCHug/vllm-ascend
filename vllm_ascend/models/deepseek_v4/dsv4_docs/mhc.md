@@ -598,7 +598,7 @@ model.py:L805 / L820                                   # 层内两次：Attentio
                │       2) GetPlatformInfo L68：拿到 24 AIC / 48 AIV 与 UB，后面所有除法都基于它
                │       3) GetShapeAttrsInfoInner L108：bs=2048、d=7168、hcMix=24；GetAttr L89 取 hc_mult=4、iters=20、eps=1e-6
                │       4) CalcOpTiling L611：k=28672；mDimNum=8、kDimNum=3、singleCoreM=256、splitKSize=9728（K2 尾 9216）
-               │          再定 mL1Size=256、kL1Size=128、cvLoopKSize=1024、stage1MFactor≈16
+               │          再定 mL1Size=256、kL1Size=128、cvLoopKSize=1024、stage1MFactor=15
                │       5) CalcMKSplitCoreMembasePart2Tiling L207：bs>32 → key 0；p=37（1…47 枚举取最均衡）
                │          dFactor=3584、dLoop=2；pre/post 4 行一块、Sinkhorn 64 行一块
                │       6) GetWorkspaceSize L682：ws1=24×2×256×1024×4B、ws2=3×2048×128×4B、ws3=3×2048×16×4B（+16MB 预留）
@@ -697,7 +697,7 @@ T 只决定每核分到多少行（T = 2048 时是 56 / 187），不改变这个
 
 | 角色 | 分到的一块（怎么切） | 整段要做的事 | 输出与去向 |
 | --- | --- | --- | --- |
-| AIV × 2（配对到同一个 AIC） | `x (256, 9728)` 按行对半，各 128 行；核内 16 行一批 | 逐拍 cast：K 按 1024 切拍（K0 / K1 各 10 拍，K2 为 9 拍），每拍把 1024 列 bf16 转成 fp32 写进 ws1 槽，写完发一次 flag；末拍后收回计数 | ws1 槽的上 / 下半，fp32，供 AIC 读 |
+| AIV × 2（配对到同一个 AIC） | `x (256, 9728)` 按行对半，各 128 行；核内 15 行一批 | 逐拍 cast：K 按 1024 切拍（K0 / K1 各 10 拍，K2 为 9 拍），每拍把 1024 列 bf16 转成 fp32 写进 ws1 槽，写完发一次 flag；末拍后收回计数 | ws1 槽的上 / 下半，fp32，供 AIC 读 |
 | AIC × 1 | `x (256, 9728)`、`hc_fn (24, 9728)`；K 三级：1024 拍 → 128 块 → 32 步 | 每拍读一槽、算完还槽：`MmadA2`（按 16 行分块算 16×16 Gram，取对角得 `Σx²`）+ `MmadAB`（出 24 列 logits）；部分和在 L0C 跨拍累加，末段 K 才 `Fixp` | ws2 = `Σx²` 部分和（供 Part 2 算 `r`）；ws3 = 24 列 logits 部分和（供 Part 2 出 `pre` / `post` / `comb`） |
 
 两侧按拍通过 ws1 交接，结果以部分和落 ws2 / ws3。
@@ -709,6 +709,9 @@ T 只决定每核分到多少行（T = 2048 时是 56 / 187），不改变这个
 **分拍：一拍 1024 列。** 一拍 = 1024 列（`cvLoopKSize`），既是 K 的切分单位，也是 AIV 与 AIC 的同步单位：每拍发一次 flag。x `(256, 9728)` 的 K 在列方向，横向数 10 拍；hc\_fnᵀ `(9728, 24)` 的 K 在行方向，纵向数 10 段，第 i 段与第 i 拍是同一批 K，按拍号配对。9728 不是 1024 的整数倍（`9728 = 9 × 1024 + 512`），所以 K0 / K1 的末拍只有 512 列；K2 的 9216 正好 9 拍，没有尾拍。
 
 ![按拍切分：x 横向 10 拍，hc\_fnᵀ 纵向 10 段](images/hc_pre_beat_split.svg)
+
+core0上10拍流水：
+![alt text](images/image-2.png)
 
 **按拍交接：在 ws1 上。** 拍切好后，每一拍的交接只有一处，就是 ws1：AIV 写完，AIC 才能读；AIC 读完，AIV 才能覆写。一拍里数据各自从哪来、到哪去：
 
@@ -779,7 +782,7 @@ sequenceDiagram
 
 ##### 4.2.2.2 AIV：cast → ws1
 
-**一拍的分工：256 × 1024 的 cast，两个 AIV 按行对半。** 一拍要转的是整块 `x (256, 1024)`：把 GM 里的 bf16 变成 ws1 里的 fp32。两个 AIV 各领一半行（各 128 行 × 1024 列），核内再按 `stage1MFactor ≈ 16` 行一批送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。
+**一拍的分工：256 × 1024 的 cast，两个 AIV 按行对半。** 一拍要转的是整块 `x (256, 1024)`：把 GM 里的 bf16 变成 ws1 里的 fp32。两个 AIV 各领一半行（各 128 行 × 1024 列），核内再按 `stage1MFactor = 15` 行一批送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。
 
 ![一拍的数据通路：两个 AIV 各转半块，写进同一个 ws1 槽](images/hc_pre_aiv_cast_path.svg)
 
@@ -790,28 +793,28 @@ ProcessMChunk()                                 L100     一拍 = 1024 列 K：A
 └─ else（AIV 分支）                             L152     本核是 AIV：只做 cast + 搬运
    ├─ CrossCoreWaitFlag(SYNC_AIC_TO_AIV_FLAG)   L153     等 AIC 发 empty：槽空出来才敢写
    ├─ 行对半分：mVectorOffset / mVectorLength   L156-160 AIV0 取前 ceil(M/2) 行、AIV1 取剩下
-   ├─ for i in [0, curUbLoops)                  L165     每批 16 行，批数 = ceil(本半行数 / 16)
+   ├─ for i in [0, curUbLoops)                  L165     每批 15 行，批数 = ceil(128 / 15) = 9（末批 8 行）
    │   ├─ xQue.AllocTensor<T>()                 L167     取 1 个 bf16 槽（2 槽轮换，满了阻塞）
-   │   ├─ CopyIn(…)                             L168     GM → UB：一批（≤16 行 × ≤1024 列，MTE2）
+   │   ├─ CopyIn(…)                             L168     GM → UB：一批（≤15 行 × ≤1024 列，MTE2）
    │   ├─ xQue.EnQue / DeQue                    L170-171 挂牌“可读” → 取回，中途等 DMA 完成
-   │   ├─ mmInQue.AllocTensor<float>()          L172     取 1 个 fp32 槽（每槽 64 KB）
+   │   ├─ mmInQue.AllocTensor<float>()          L172     取 1 个 fp32 槽（每槽 60 KB）
    │   ├─ CastTwoDim(…)                         L173     本批元素原地 bf16 → fp32（V）
    │   ├─ xQue.FreeTensor(…)                    L174     bf16 用完即还，下一批 DMA 立刻能起
    │   ├─ mmInQue.EnQue / DeQue                 L175-176 挂牌“可读” → 取回，中途等 V 转完
    │   ├─ CopyOut(…)                            L179     写 ws1 槽 `cvLoopIdx_ % 2`，行号 i×stage1MFactor + 本半起点（MTE3）
    │   └─ mmInQue.FreeTensor(…)                 L180     fp32 已落 GM，槽归还
-   └─ CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>   L183     8 批全写完才 Set(8)，AIC 才读整槽
+   └─ CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>   L183     9 批全写完才 Set(8)，AIC 才读整槽
 ```
 
 （`MTE2` = GM→UB 搬运，`V` = 向量计算，`MTE3` = UB→GM 搬运；`L###` 是 `hc_pre_m_k_split_core.h` 里的行号）
 
-UB 只有 192 KB，装不下一个 AIV 的 128 行，只能切批；而一行（1024 列）要占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`——输入 bf16、输出 fp32 各一份，还各配双缓冲。`192 KB ÷ 12 KB = 16`，所以 `stage1MFactor = 16`，128 行分 `curUbLoops = ceil(128 / 16) = 8` 批走完。每个 AIV 的 UB 分配如下：
+UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是191.75 KB。UB 装不下一个 AIV 的 128 行，只能切批；而一行（1024 列）要占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`——输入 bf16、输出 fp32 各一份，还各配双缓冲。`191.75 ÷ 12 = 15.98`，向下取整得 **15**，所以 `stage1MFactor = 15`（[hc_pre_tiling.cpp:L650-L652](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L650-L652)）。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。每个 AIV 的 UB 分配如下：
 
 ```text
 ┌──────────────────────────┬───────────────────────────┐
 │ xQue（bf16 输入）        │ mmInQue（fp32 输出）      │
-│ 2 槽 × (16, 1024) bf16   │ 2 槽 × (16, 1024) fp32    │
-│ 每槽 32 KB，小计 64 KB   │ 每槽 64 KB，小计 128 KB   │
+│ 2 槽 × (15, 1024) bf16   │ 2 槽 × (15, 1024) fp32    │
+│ 每槽 30 KB，小计 60 KB   │ 每槽 60 KB，小计 120 KB   │
 └──────────────────────────┴───────────────────────────┘
 ```
 

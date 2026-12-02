@@ -1,0 +1,114 @@
+# cpp_test：Ascend910_9382（A3）片上存储探针
+
+一张表对照两个口径：
+
+| 口径 | 来源 |
+| --- | --- |
+| **ini 规格** | `data/platform_config/Ascend910_9382.ini` 的 `[SoCInfo]` / `[AICoreSpec]`，即物理规格 |
+| **runtime 可用** | `PlatformAscendC::GetCoreMemSize`，CANN 给算子可用的量（tiling 用的就是它） |
+
+## 编译
+
+```bash
+./build.sh
+```
+
+两个坑：
+
+1. `PlatformAscendC::GetCoreMemSize` 的符号**不在 `libplatform.so`**，而在静态库
+   `$CANN/lib64/libtiling_api.a`；只链 `-lplatform` 会 `undefined reference`。
+2. `libtiling_api.a` 依赖 `libunified_dlog`（`CheckLogLevel`），要补 `-lunified_dlog`。
+
+## 运行
+
+```bash
+./run.sh
+```
+
+路径约定：CANN 根默认取 **`/usr/local/Ascend/ascend-toolkit/latest`**（软链到实际版本目录，
+如 `cann-9.2.1`），编译与查 ini 都用这一套默认值；换版本时覆盖
+`CANN_ROOT=/path/to/cann ./run.sh` 即可。
+
+## 实测
+
+```
+soc  = Ascend910_9382
+ini  = /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/data/platform_config/Ascend910_9382.ini
+核数   AIC = 24    AIV = 48
+
+存储     ini 规格   runtime 可用          差
+--------------------------------------------------
+UB          192.00 KB        191.75 KB       -256 B
+L1          512.00 KB        511.75 KB       -256 B
+L0_A         64.00 KB         64.00 KB          0 B
+L0_B         64.00 KB         64.00 KB          0 B
+L0_C        128.00 KB        128.00 KB          0 B
+BT            1.00 KB          1.00 KB          0 B
+FB            2.00 KB          2.00 KB          0 B
+L2          192.00 MB        192.00 MB          0 B
+```
+
+**只有 UB 和 L1 各少 256 B**，其余与物理规格一致。
+
+## 256 B 从哪来
+
+`$CANN/asc/include/utils/base/sys_constants.h` 按 `__NPU_ARCH__` 写死，其中
+`$CANN` = `/usr/local/Ascend/ascend-toolkit/latest/aarch64-linux`。`Ascend910_9382.ini` 里
+`NpuArch=2201`，命中的正是这一支：
+
+```cpp
+#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 2201)
+constexpr uint64_t ASC_UB_SIZE  = 192 * 1024 - 256;   // 196352
+constexpr uint64_t ASC_L1_SIZE  = 512 * 1024 - 256;   // 524032
+constexpr uint64_t ASC_L0A_SIZE = 64 * 1024;
+constexpr uint64_t ASC_L0B_SIZE = 64 * 1024;
+constexpr uint64_t ASC_L0C_SIZE = 128 * 1024;
+constexpr uint64_t ASC_BT_SIZE  = 1 * 1024;
+```
+
+其它 arch（1001 / 3002 / 3510）没有这个 `-256`，所以「只有 UB 和 L1 差 256 B、L0/BT/FB 不动」。
+编译期这个常量与 `GetCoreMemSize` 的返回值同源，数值才对得上。
+
+**为什么要扣：UB 物理容量 ≠ 全部给用户。** 同一个头文件里 3510 的分支把保留区显式加回来：
+
+```cpp
+constexpr uint64_t ASC_UB_SIZE = 248 * 1024
+                               + __ASC_DISABLE_RESERVD_UBUF_SIZE      // 2048：保留 UBUF
+                               + __ASC_DISABLE_VF_STACK_RESERVD_UBUF_SIZE;  // 6144：VF（vector function）栈
+```
+
+说明 AscendC 默认把「保留 UBUF + VF 栈」这类系统区排除在 `ASC_UB_SIZE` 之外，只有开宏才还回。
+2201 保留的是 256 B —— 头文件只给数值、没有注释，具体用途无法从开源头确认。
+
+## 为什么 L1 能铺满 512 KB，UB 却要少一行
+
+| | UB | L1 |
+| --- | --- | --- |
+| 物理容量 | 192 KB | 512 KB |
+| CANN 预算常量 | 192 KB − 256 B | 512 KB − 256 B |
+| kernel 实际用法 | tiling 按预算算行数 | 硬编码 `InitBuffer(…, 256*1024)` × 2 |
+| 结果 | 只够 15 行 | 铺满物理 512 KB，不受影响 |
+
+差别不在常量，而在**谁真的用了这个数**：
+
+- **UB**：tiling 读 `GetCoreMemSize` 拿到 196352，直接算
+  `stage1MFactor = 196352 / 12288 = 15`，那 256 B 立刻变成「少一行」。
+- **L1**：kernel 里写死 `2 × 256 KB = 524288 B`（`hc_pre_cube_compute.h:L159/L163`），
+  tiling 里与 L1 相关的只有手写常量 `A_L1_SIZE = 128×256`（推 `kL1Size=128`），
+  没有任何路径去读 524032。所以这条 `-256` 在 L1 上不产生约束。
+
+反证也成立：若 511.75 KB 是硬上限，`2 × 262144` 会超 256 B，第 4 个 128 KB 槽排不下，
+编译期 L1 资源检查应直接报溢出；它编过、也跑通了，说明校验按物理 512 KB。
+（TPipe 的校验逻辑在闭源库里，这一点是从「常量定义 + 铺满 512 KB + 能编过」推出来的。）
+
+## 对 hc_pre 的影响
+
+```
+一行 UB 占用 = (bf16 2B + fp32 4B) × 双缓冲 × 1024 列 = 12288 B
+16 行 = 196608 B（正好物理 192 KB）→ 比 196352 B 多 256 B，装不下
+196352 / 12288 = 15.98 → stage1MFactor = 15
+128 行 → ceil(128 / 15) = 9 批（8×15 + 8）
+→ 流水图上一拍 9 条 VCONV、9 次 CopyIn
+```
+
+**这 256 B 的预算扣减，最终体现为 9 条而不是 8 条 VCONV。**
