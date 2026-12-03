@@ -1,0 +1,40 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/images/hc_pre_part2_r.svg
+  s_ca807f3e6e4687::t_3016a12149482f 1-51
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc.md
+  s_ca807f3e6e4687::t_1f5e42aadfd724 1054-1056
+  s_ca807f3e6e4687::t_f60ba466e892ee 1089
+  s_ca807f3e6e4687::t_b836d2bd4a7311 1094,1106-1107,1129-1131
+  s_ca807f3e6e4687::t_9ec94bb1128b91 1058-1072,1074-1076
+  s_ca807f3e6e4687::t_dc8997c881c794 1105,1108-1128
+  s_ca807f3e6e4687::t_52be18b0536fa8 1028-1031,1033
+  s_ca807f3e6e4687::t_d99faf4c1a278c 1096,1098-1099,1101
+  s_ca807f3e6e4687::t_a6097bd8d27c1f 1081,1137-1142,1146-1157
+  s_ca807f3e6e4687::t_aad3d805e53c70 1073
+  s_ca807f3e6e4687::t_ecf9a71a096bf9 1078
+  s_ca807f3e6e4687::t_05e694947c15a6 1133-1136,1158-1176,1179,1181-1183,1185,1189-1194
+  s_ca807f3e6e4687::t_04460a9374307f 1198,1218-1228,1232-1244,1247,1250-1255,1258-1262,1264
+  s_ca807f3e6e4687::t_bb4f8afe1f68bb 1200-1216
+  s_ca807f3e6e4687::t_ac045d0c36fce6 1057
+  s_ca807f3e6e4687::t_0ded5441c828e1 1077
+  s_ca807f3e6e4687::t_6e28bcc6686a30 1079-1080
+  s_ca807f3e6e4687::t_18b3c3c2e07f07 1082-1084,1086-1088
+  s_ca807f3e6e4687::t_acb23732606d76 1090-1091
+  s_ca807f3e6e4687::t_c975dabf604976 1132
+  s_ca807f3e6e4687::t_890af64d37ecaf 1199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6fe521ac4e79e00db3e405a1a08b8daec9e2dd2c",
+  "prompts": {},
+  "sessions": {
+    "s_ca807f3e6e4687": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0c7cd1dc-d491-4312-bb52-1e0345654965",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
