@@ -1021,34 +1021,16 @@ L0C（硬件 128 KB，本 kernel 只申请 64 KB 作累加区）
 
 #### 4.2.3 Part 2
 
-Part 2 跑在 48 个 AIV 上，按 token 行切：输入是 ws3 的 `Σx²` 部分和、ws2 的 24 列 mixes 部分和、bf16 `x`；`r` 是核内中间量（两组各算一遍），输出 `pre / post / comb / y` 四个结果落 GM。
+Part 1 把 K 分给 24 个 AIC，Part 2 把 3 段合回来。Part 1 留下两块半成品——ws3 的 `Σx²` 部分和、ws2 的 24 列 mixes 部分和，加上原样的 bf16 `x`，Part 2 拿它们算出 `pre / post / comb / y` 四个最终输出，全程只跑 AIV。
 
-Part 2 一共算五个量：
+切法也跟着换：没有 M×K 网格了，48 个 AIV 按 token 行分。入口是 `HcPreMembaseKSplitCorePart2<T,false>::Process()`（L992），靠 `blockIdx` 一分为二——`SetScheduleMode(1)`（MPMD）下两组各跑各的、互不等待：
 
-| 计算 | 公式 | 输入（切前） | 中间 | 输出（切后） |
-| --- | --- | --- | --- | --- |
-| `r` | $1/\sqrt{\frac{1}{k}\sum_j x_{i,j}^2+\epsilon}$ | ws3 `[3][2048][16]` | 本核跨段求和 + 取对角 → `(rows,)` | 留在 UB，不落 GM；两组各算一遍 |
-| `pre` | $\sigma(r s_0 m + b_0)+\epsilon$ | ws2 `[3][2048][128]` | 本核取 0–7 列跨段求和 → `(rows, 8)` | `(2048, 4)`，4 行一块 `(4, 4)` |
-| `post` | $2\sigma(r s_1 m + b_1)$ | ws2 `[3][2048][128]` | 同上 `(rows, 8)` 的后 4 列 | `(2048, 4)`，4 行一块 `(4, 4)` |
-| `comb` | $\mathrm{Sinkhorn}(\mathrm{softmax}(m r s_2 + b_2))$ | ws2 `[3][2048][128]` | 本核取 8–23 列跨段求和 → `(rows, 16)` | `(2048, 4, 4)`，64 行一块 `(64, 16)` |
-| `y` | $\sum_j \mathrm{pre}_j x_j$ | x `(2048, 4, 7168)` + pre `(2048, 4)` | `(rows, 3584)` 一块 | `(2048, 7168)`，逐批 rows × 3584 |
+| 组 | 核数 | 负责 | 覆盖范围 |
+| --- | --- | --- | --- |
+| `ProcessPrePost`（L747） | 37 | `pre` / `post` / `y` | 全部 token，每核 56 行（尾核 32） |
+| `ProcessSinkhorn`（L803） | 11 | `comb` | 全部 token，每核 187 行（尾核 178） |
 
-符号约定（后面反复用）如下：
-
-| 符号 | 取值 | 用在哪 |
-| --- | --- | --- |
-| `s0` / `s1` / `s2` | `hc_scale[0]` / `[1]` / `[2]`，三个标量 | `pre` / `post` / `comb` 的缩放系数 |
-| `b0` | `hc_base[0:4]`（4 个） | `pre` 的偏置 |
-| `b1` | `hc_base[4:8]`（4 个） | `post` 的偏置 |
-| `b2` | `hc_base[8:24]`（16 个） | `comb` 的偏置 |
-| `m` | ws2 里该 token 的对应列：`pre` 取 0–3、`post` 取 4–7、`comb` 取 8–23 | 24 列 mixes 部分和按用途分三段 |
-| `k` | `hc_mult × d = 4 × 7168 = 28672` | `r` 的分母：一个 token 在 4 条流上的元素总数 |
-
-即 `pre`、`post`、`comb` 各用 `hc_base` 的一段（4 / 4 / 16），也各取 mixes 的一段（4 / 4 / 16），三段正好拼满 24 列。
-
-**入口与分工。** `HcPreMembaseKSplitCorePart2<T,false>::Process()` 按 `blockIdx` 分流，`schedule mode = 1`（MPMD）：37 个 AIV 走 `ProcessPrePost` 算 `pre / post / y`，11 个走 `ProcessSinkhorn` 算 `comb`；两组都覆盖全部 token、彼此独立。
-
-![Part 2 两组 AIV 分工（MPMD）：37 个算 pre / post / y，11 个算 comb；r 与 mixes 切片都是每核自算的核内中间量，不落 GM](images/hc_pre_part2_overview.svg)
+调用栈如下：
 
 ```text
 Process()
@@ -1069,60 +1051,217 @@ Process()
                └─ GatherElementMajorToCompact
 ```
 
+总览图把两组的输入输出画在一起——注意 `r` 与 mixes 切片都在核内产生、不经过 GM：
+
+![Part 2 两组 AIV 分工（MPMD）：37 个算 pre / post / y，11 个算 comb；r 与 mixes 切片都是每核自算的核内中间量，不落 GM](images/hc_pre_part2_overview.svg)
+
+两组都先算 `r`，之后各走各的：区别只在取 mixes 的哪一段、以及算出来的量怎么用。
+
+**ProcessPrePost（37 核）：pre / post / y**
+
+| 计算 | 公式 | 输入 | 中间 | 输出 |
+| --- | --- | --- | --- | --- |
+| `r` | $1/\sqrt{\frac{1}{k}\sum_j x_{i,j}^2+\epsilon}$ | ws3 `[3][2048][16]` | 本核跨 3 段求和 + 取对角 → `(rows,)` | 留在 UB |
+| `pre` | $\sigma(r s_0 m + b_0)+\epsilon$ | ws2 第 0–7 列 | 跨段求和 → `(rows, 8)`，取前 4 列 | GM `(2048, 4)`，批 `(4, 4)` |
+| `post` | $2\sigma(r s_1 m + b_1)$ | ws2 第 0–7 列 | 同一份 `(rows, 8)`，取后 4 列 | GM `(2048, 4)`，批 `(4, 4)` |
+| `y` | $\sum_j \mathrm{pre}_j x_j$ | x `(2048, 4, 7168)` + `pre` | 逐行 × 2 个 d 块（3584 列） | GM `(2048, 7168)`，批 `rows × 3584` |
+
+**ProcessSinkhorn（11 核）：comb**
+
+| 计算 | 公式 | 输入 | 中间 | 输出 |
+| --- | --- | --- | --- | --- |
+| `r` | $1/\sqrt{\frac{1}{k}\sum_j x_{i,j}^2+\epsilon}$ | ws3 `[3][2048][16]` | 本核跨 3 段求和 + 取对角 → `(rows,)`，两组各算一遍 | 留在 UB |
+| `comb` | $\mathrm{Sinkhorn}(\mathrm{softmax}(m r s_2 + b_2))$ | ws2 第 8–23 列 | 跨段求和 → `(rows, 16)`，排成 4×4 后 1 次 softmax + 19 轮行/列归一 | GM `(2048, 4, 4)`，批 `(64, 16)` |
+
+两组取 mixes 的列互不重叠：PrePost 拿 0–7（pre 4 + post 4），Sinkhorn 拿 8–23（comb 的 16 个数）。
+
+符号约定。下面两个小节反复用同一组符号，先集中定好：
+
+| 符号 | 取值 | 用在哪 |
+| --- | --- | --- |
+| `s0` / `s1` / `s2` | `hc_scale[0]` / `[1]` / `[2]`，三个标量 | `pre` / `post` / `comb` 的缩放系数 |
+| `b0` | `hc_base[0:4]`（4 个） | `pre` 的偏置 |
+| `b1` | `hc_base[4:8]`（4 个） | `post` 的偏置 |
+| `b2` | `hc_base[8:24]`（16 个） | `comb` 的偏置 |
+| `m` | ws2 里该 token 的对应列：`pre` 取 0–3、`post` 取 4–7、`comb` 取 8–23 | 24 列 mixes 部分和按用途分三段 |
+| `k` | `hc_mult × d = 4 × 7168 = 28672` | `r` 的分母：一个 token 在 4 条流上的元素总数 |
+
+即 `pre`、`post`、`comb` 各用 `hc_base` 的一段（4 / 4 / 16），也各取 mixes 的一段（4 / 4 / 16），三段正好拼满 24 列。下面按组拆开：4.2.3.1 讲 `pre / post / y`，4.2.3.2 讲 `comb`。
+
+
 ##### 4.2.3.1 A. pre / post / y 组（37 个 AIV）
 
-**每批先算 `r`。** 一批行进来，`ProcessPrePostBatch` 第一件事就是 `CalcRsqrt`（L678），从 ws3 的三段部分和里算出本批的 `r`，只留在 UB：
+**分工与参数。** 37 个核，每核 ceil(2048 / 37) = 56 行（尾核 32），一批 4 行；D 方向切 2 块（`dFactor = 3584`，`dLoop = 2`）。56 行 = 14 批，尾核 8 批。
 
-1. **跨 3 段相加**：`CopyIn` 用一次 `DataCopyPad` 把 3 段搬进 UB——`nBurst = stage1UsedCoreNum = 3`，每段 `rows × 16` 个 fp32，段间按 `CeilAlign(bs,16)×16 − rows×16` 跳；随后 `ReduceSumARAPerf(dim0=1, dim1=3, dim2=rows×16)`（[hc_pre_base.h#L510](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L510)）先以 K0 层为初值，再对 K1、K2 逐层 `Add`，每层之后 `PipeBarrier`。
-2. **取对角**：`GatherMaskByDiagonal`（[hc_pre_base.h#L90](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L90)）用预生成的对角 mask，`diagonalOffset = globalRowOffset % 16` 选相位，一次 `GatherMask` 把 `[rows][16]` 每行的对角挑出来，得到每 token 的 `Σx²`（覆盖 4 × 7168 = 28672 个元素）。
-3. **归一化**：`× 1/k` → `+ normEps`（1e-6）→ `Sqrt` → `Div(1, ·)`，每步之间 `PipeBarrier`。
+一批的这 4 行，`y` 也要全部算出来，区别只在**怎么并行**：
 
-即 `r[i] = 1 / √( s_i / 28672 + 1e-6 )`。
+- `r` / `pre` / `post`：4 行合并成一个二维块（`(4,4)`、`(4,8)`），一条向量指令同时算 4 行；
+- `y`：**逐行循环** 4 次，每次只算 1 行（`dim0 = 1`，[L718](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L718)），每行再按 D 切成 2 块 → 共 `4 × 2 = 8` 次迭代。
 
-![r 的推导：ws3 三块部分和 → 跨段相加 → 取对角得 Σx² → ÷k、+ε、√、倒数](images/hc_pre_part2_r.svg)
+这也是下面 UB 图里 y 段缓冲只按 1 行开的原因：D 太宽，4 行一起放不下。
 
-**tiling 给到的核内参数**：一批 4 行、D 块 `dFactor = 3584`（`dLoop = 2`）；每核 56 行（尾核 32）见 4.2.1.4。`prePostRowFactor` 是先按 UB 容量试算、再封顶 4（[hc\_pre\_tiling.cpp:L340-L370](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L340-L370)）——UB 的大头是 `y` 的 x/y 双缓冲（约 140 KB，只按 `rowFactor_` 算，不随批大小涨），pre/post 自己的缓冲只按行算；容量还能容下更大的批，最后是被 4 这个上限卡住。56 行 = 14 批，尾核 8 批。
+一批4行封顶，原因在 UB 的构成：y 那四个缓冲固定占 140 KB、且只按 1 行开，加批对 y 毫无帮助；pre/post 自己每多一行只多约 1.2 KB，4 行已经够摊薄 sigmoid/mul 链的屏障开销，再往上收益递减。
 
-**每批固定走 pre → y → post**，因为 `pre` 是 `y` 的权重、`post` 只复用同一批的 `r`：
+UB 怎么分（191.75 KB 可用，4 行批用掉 145.7 KB）：
+
+```text
+┌────────────────────────────────────────────────────────────────────┐
+│ ███████████████████████████████  140.0 KB (73%)  y 段              │
+│ █                                  5.7 KB ( 3%)  pre/post 段       │
+│ ███████████                       46.1 KB (24%)  空闲              │
+└────────────────────────────────────────────────────────────────────┘
+
+y 段（固定，与批大小无关，140.0 KB）
+  xQue      2 槽 × (1 行 × 4 流 × 3584 列) bf16 = 56.0 KB（每槽 28 KB）
+  yQue      2 槽 × (1 行 × 3584 列) bf16        = 14.0 KB（每槽  7 KB）
+  xCastBuf  1 块 × (1 行 × 4 流 × 3584 列) fp32 = 56.0 KB
+  yCastBuf  1 块 × (1 行 × 3584 列) fp32        = 14.0 KB
+
+cast 这 70 KB 是干活时的暂存区，无需 2 槽，流水重叠靠的是 xQue/yQue 那 2 槽。
+vector 只认 fp32，而 x 进来是 bf16、y 出去也是 bf16，xCastBuf / yCastBuf 是中转站
+
+pre/post 段（随批涨，4 行时 5.7 KB）
+  mixesQue01    2 槽 × 3 段 × (4, 8)      = 1.5 KB
+  squareSumQue  2 槽 × 3 段 × (4, 16)     = 1.5 KB
+  postQue       2 槽 × (4, 8)             = 256 B
+  hcBrcbBuf1    4 × 8 行广播              = 1.0 KB
+  rsqrt / rowBrcb / mask / reduce / base  ≈ 1.4 KB
+```
+
+`yRowFactor = stage2RowFactor = 1`，所以 x/y 的槽都只按**一行**开——一个 `xQue` 槽里装的是「4 条流 × 3584 列」；只有 pre/post 段按 `prePostRowFactor = 4` 开槽。
+
+**一批走六步**（`ProcessPrePostBatch`，[L674](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L674)）：
+
+| # | 做什么 | 关键调用 | 产出 |
+| --- | --- | --- | --- |
+| ① | 算 `r` | `CalcRsqrt` | 每行 1 个 float，留 UB |
+| ② | 搬 ws2 前 8 列 + 跨 3 段求和 | `CopyInWithOuterFor` ×2 → `ReduceSumARAPerf(dim0=2, dim1=3)` | 两块 `(rows, 8)` |
+| ③ | 前 4 列 → `pre` | `ProcessPre` | `(rows, 4)`，原地 |
+| ④ | 逐行 × 2 个 D 块：重读 `x` → `y` | `CopyIn` + `ProcessY` + `CopyOut` | `(rows, 7168)` |
+| ⑤ | 后 4 列 → `post` | `ProcessPost` | `(rows, 4)` |
+| ⑥ | 写回 | `CopyOut`：`y` 逐块、`post` 逐行 | — |
 
 ![pre/post 组：r 与 m 先算，pre 后逐行算 y，批末统一 post](images/hc_pre_part2_prepost.svg)
 
+**① 算 `r`**（`CalcRsqrt`，[L409](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L409)）。ws3 里存着 3 段 `Σx²` 部分和，每 token 占 16 个 float——AIC 按 16 行一组的 Gram 分形写回，只有第 `i % 16` 个有用。四步还原成每行的 `r`，只留在 UB：
+
+| 步 | 做什么 | 关键参数 |
+| --- | --- | --- |
+| 1 搬 | `CopyIn` 一次把 3 段搬进 UB | `nBurst=3`，每段 `rows×16`，段间跳 `CeilAlign(bs,16)×16 − rows×16` |
+| 2 加 | `ReduceSumARAPerf` 沿段维求和 | `dim0=1, dim1=3, dim2=rows×16` |
+| 3 挑 | `GatherMaskByDiagonal` 从每行 16 个 slot 里取自己那个 | 相位 `globalRowOffset % 16` |
+| 4 算 | `×1/k → +ε → Sqrt → Div(1,·)`，步间 `PipeBarrier` | `k = 28672`，`ε = 1e-6` |
+
+即 $r_i = 1/\sqrt{\frac{1}{28672}\sum_j x_{i,j}^2 + 10^{-6}}$。
+
+![r 的推导：ws3 三段部分和 → 跨段相加 → 按相位取对角 → 归一化](images/hc_pre_part2_r.svg)
+
+**② 搬 mixes 并跨段求和。** ws2 的前 8 列按 K 段搬两趟：第一趟取第 0–3 列（给 `pre`），第二趟取第 4–7 列（给 `post`），每次抓 `rows × 4` 个元素、GM 行距 128、`outerLoop = 3` 跨 3 个 K 段。归约后 UB 里得到两块 `(rows, 8)` 的平面：第一块是 `pre` 的 4 个值（pad 到 8），第二块是 `post` 的 4 个。
+
+**③ 算 pre**（`ProcessPre`，[L489](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L489)）。第一块平面原地变成 `pre`，五行指令：
+
+```
+mix *= r   →   mix *= s0   →   mix += b0   →   sigmoid   →   pre += ε
+```
+
+`r` 先按行广播（`needBrc = true`），`b0` 沿列广播。`pre` 是 **sigmoid + ε**，不是 softmax——4 个权重之和不等于 1，所以 `y` 的尺度可以大于单条流。
+
+**④ 算 y**（`ProcessYHc4`，[L626](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L626)）。按行、按 D 块从 **GM 重读 bf16 的 `x`**，不读 ws1 的 fp32 副本（那是 cube 的私有布局，早被后面的 token 块覆盖了）：
+
+```
+CopyIn(4 条流 × 3584 列) → cast fp32 → 4 个 pre 权重 Brcb → 1×Mul + 3×MulAddDst → cast 回 bf16 → CopyOut
+```
+
+省在权重上：4 个 `pre` 值 Brcb 成 4 个「8 个相同 float」的 block，靠 `src1BlkStride = 0` 在整行内复用，整行只需 4 条向量指令。
+
 ![A2 pre + y：ws2 前 8 列](images/hc_pre_part2_pre_y.svg)
 
-`ProcessPrePostBatch` 名字里的 `Post` 就是后面的 `post`：它一次搬 ws2 前 8 列，前 4 列给 pre、后 4 列给 post——同一个 batch 的前后半。
+**⑤ 算 post**（`ProcessPost`，[L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）。同一块 UB 的第二块平面，换成 `s1` / `b1`，结构与 `pre` 完全一样，只有最后一步不同：
 
-ws2 的前 8 列按 K 段搬进 UB（`CopyInWithOuterFor` 一次抓 `curRowFactor × 4` 个元素、按 128 的 GM 行距跨段），归约掉 K 段后得到两块 `curRowFactor × 8` 的平面：第一块是 `pre` 的 4 个 logits（pad 到 8），第二块是 `post` 的 4 个。`ProcessPre`（[hc\_pre\_base.h:L489](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L489)）就地把第一块算成 `pre`：`× r（先 Brcb 成每行 8 份）→ × s₀ → + b₀ → σ → + ε`。`pre` 是 sigmoid+ε，不是 softmax；4 个权重和不等于 1，`y` 的尺度可以大于单条流。
+```
+mix *= r  →  mix *= s1  →  mix += b1  →  sigmoid  →  post *= 2
+```
 
-`y` 按行、按 D 块从 **GM 重新读 bf16 的 `x`**——不读 ws1 的 fp32 副本，因为那是 cube 的私有布局、早被后面的 token 块覆盖了。`ProcessYHc4`（[hc\_pre\_base.h:L626-L694](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L626-L694)）很省：4 条流一起 cast 成 fp32，4 个 `pre` 权重 Brcb 成 4 个「8 个相同 float」的 block，靠 `src1BlkStride = 0` 在整行内复用；计算是 1 次 `Mul` + 3 次 `MulAddDst`，最后一次 cast 回 bf16。
+它传 `needBrc = false` 是**依赖**不是开关——直接复用 ③ 里已经广播好的 `r`（同一块 UB），所以 `pre` 必须排在 `post` 前面。`post ∈ (0, 2)`，中心约 1：既能削到 0，也能放大 2 倍。
 
 ![A3 post：ws2 第 4–7 列](images/hc_pre_part2_post.svg)
 
-同一批行、同一块 UB 的第二块平面，用 `s₁` / `b₁`，`ProcessPost`（[hc\_pre\_base.h:L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）与 `ProcessPre` 只差最后一步是 `× 2` 而不是 `+ ε`。它传 `needBrc = false` 是**依赖**而不是开关——复用上一小节已经广播好的 `r`（同一块 UB），两个调用的顺序不能换。`post` 乘 2 后落在 $(0, 2)$，中心约 1，覆盖削弱到 0、增强到 2 倍。
+**⑥ 写回的两个细节。**
+
+- `y`：按 D 块逐块 `CopyOut`（4 条流 × 3584 列），`y` 的 UB 缓冲只按一行份量开，所以外层要 `for row × for dLoop`。
+- `post`：**逐行** `CopyOut`。UB 行距是 8（`hcMultAlign`，4 列 pad 到 8），GM 行距是 4，不是 block 的整数倍，没法用一次 `DataCopyPad` 批量搬完。
+
+**两个顺序不能换**：`pre` 必须在 `y` 之前（`y = Σ pre_j x_j`，`pre` 是权重），`pre` 也必须在 `post` 之前（`post` 复用 `pre` 广播好的 `r`）。这就是 `ProcessPrePostBatch` 里 `Pre` 在前、`Post` 在后的由来。
 
 ##### 4.2.3.2 B. comb 组（11 个 AIV）
 
-`ProcessSinkhornBatch` 也用同一个 `CalcRsqrt` 先算本批的 `r`（算法与图见 4.2.3.1，L778），区别只在行批次更大。
+**分工与参数。** 11 个核，每核 187 行（尾核 178），一批 64 行，共 3 批。64 这个数不是随便定的：一个 repeat 是 256 B = 64 个 fp32，正好横跨 64 行，所以元素主序下每次向量操作都能吃满一整条指令；`sinkhornRowFactor` 同样是 UB 试算后封顶 64（[hc_pre_tiling.cpp:L577-L591](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L577-L591)）。
 
-**tiling 给到的核内参数**：一批 64 行；每核 187 行（尾核 178）见 4.2.1.4。`sinkhornRowFactor` 同样由 UB 试算后封顶 64（[hc\_pre\_tiling.cpp:L577-L591](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L577-L591)），187 行 = 3 批。64 行正好一个 repeat（256 B = 64 个 fp32），所以元素主序下每个平面的一次 `Add` / `Div` 就覆盖整批 token，20 轮迭代不会被批开销拖住。
+UB 分配（191.75 KB 可用，64 行批时约用 70 KB）：
+
+```text
+┌──────────────────────────────────┬───────────────────────────────┐
+│ 双缓冲队列（各 2 槽）              │ 单块缓冲                       │
+│ mixesQue2    3 段×(64,16) = 12 KB │ squareReduce   (64,16) = 4 KB │
+│              ×2 槽 = 24 KB        │ rsqrt          (64)    = 256 B│
+│ squareSumQue 3 段×(64,16) = 12 KB │ rowBrcb        (64×8)  = 2 KB │
+│              ×2 槽 = 24 KB        │ maskPattern            ≈ 2.5 KB│
+│ combFragQue     (64,16) = 4 KB    │ reduce         4×(64)  = 1 KB │
+│              ×2 槽 = 8 KB         │ mixes02Reduce (16,64)  = 4 KB │
+│                                   │ hcBase2 64 B；hcBrcb2 512 B   │
+└──────────────────────────────────┴───────────────────────────────┘
+  合计约 70 KB，余量充足——64 是被「一个 repeat」对齐卡住的，不是容量
+```
+
+三处双槽分工不同：`mixesQue2` 与 `combFragQue` 是流水重叠（搬下一批与算当前批并行），`squareSumQue` 则是给 `CalcRsqrt` 搬 Σx² 用的。
+
+**一批走七步**（`ProcessSinkhornBatch`，[L774](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L774)）：
+
+| # | 做什么 | 关键调用 | 产出 |
+| --- | --- | --- | --- |
+| 1 | 算 `r` | `CalcRsqrt` | 每行 1 个 float，留 UB |
+| 2 | 按 3 段搬 ws2 第 8–23 列 | `CopyInPartialCombCompact` | `(3, rows, 16)` |
+| 3 | 跨 3 段求和 | `ReduceSumARAPerf(dim0=1, dim1=3)` | `(rows, 16)` |
+| 4 | 压成元素主序 | `GatherCompactToElementMajor` | 16 个平面 × `rows` |
+| 5 | `m·r·s2 + b2` | `Mul` + `Muls` + `Add` | 同上 |
+| 6 | softmax + 20 轮行/列归一 | `SoftmaxCompactRows` + `NormalizeCompact*` | 同上，双随机 |
+| 7 | 还原布局 + 写回 | `GatherElementMajorToCompact` + `CopyOut` | `(rows, 16)` |
 
 ![Sinkhorn 组：16 列跨段求和 → softmax → 行列交替归一](images/hc_pre_part2_sinkhorn.svg)
 
-![B2 comb：ws2 第 8–23 列](images/hc_pre_part2_comb.svg)
+**② 搬哪 16 列、怎么跨段。** comb 用的是 mixes 的第 8–23 列（`combOffset = hcMult × 2 = 8`），每 token 16 个值。`CopyInPartialCombCompact`（[L433](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L433)）用 3 次 `CopyIn` 逐段搬：每次 `rows` 个 burst、每 burst 16 个 float、段内按 128 行距跳、段与段之间按 `bs × 128` 跳。搬完 UB 里是 `(3, rows, 16)`。
 
-16 列同样按 K 段归约，然后 `GatherCompactToElementMajor`（[L447](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L447)）把「每 token 一个 4×4」重排成**元素主序**——16 个平面，每个平面是一段连续行向量。这一步是整个 Sinkhorn 效率的来源：一条 `Add` / `Div` 指令同时处理**一批 token 的同一个元素**，而不是逐 token 做标量除法。`ProcessCompactSinkhorn` 的顺序与公式一一对应：
+**④ 为什么要压成元素主序。** 自然布局是「每 token 连续 16 个」，但 Sinkhorn 每次操作的是**同一个元素在整批 token 上的值**。`GatherCompactToElementMajor`（[L447](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L447)）用 16 条 `GatherMask`（每元素一种 mask）把 `(rows, 16)` 转成 16 个平面，每个平面是一段连续行向量：
 
-```text
-数据 = mix·r·s₂ + b₂                              // 逐平面乘加
-softmax(每行 4 个) + eps                          // SoftmaxCompactRows
-colSum → Div                                     // NormalizeCompactCols，第 1 次列归一
-for 19 次（iterTimes − 1）：                       // hc_sinkhorn_iters = 20
-    rowSum → Div                                 // NormalizeCompactRows
-    colSum → Div                                 // NormalizeCompactCols
+```
+(rows,16)  行主序                 16 个平面（元素主序）
+token0: a0..a15                 平面0: a0,b0,c0,...（整批）
+token1: b0..b15        ──►      平面1: a1,b1,c1,...
+...
 ```
 
-行归约是 4 个平面相加（`ReduceCompactRows`），列归约是跨 4 个平面按 n 步进（`ReduceCompactCols`），归一化各是一条 `Div` 循环 4 次（[L591-L611](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L591-L611)）：每轮 16 条向量指令处理一整批 token。最后 `GatherElementMajorToCompact` 转回「每 token 连续 16 个」落盘。第 0 轮只做列归一（行和已由 softmax 保证），之后行、列交替、最后一轮以列归一收尾——所以列和精确为 1、行和逐轮收敛。
+这一步是整个 Sinkhorn 的效率来源：一条 `Add` / `Div` 同时处理**一批 token 的同一个元素**，而不是逐 token 做标量除法。最后 `GatherElementMajorToCompact`（[L463](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L463)）再按行转回原布局落盘。
 
-`comb` 按 `[源流, 目标流]` 存储：第 $c$ 条输出流用的是「每一行的第 $c$ 个元素」（[hc\_post\_d\_split.h:L329-L343](../../../../csrc/moe/hc_post/op_kernel/hc_post_d_split.h#L329-L343)）。
+![B2 comb：ws2 第 8–23 列](images/hc_pre_part2_comb.svg)
+
+**⑤⑥ 计算序列**（`ProcessCompactSinkhorn`，[L627](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L627)）。先做逐平面乘加，再跑 softmax + Sinkhorn：
+
+```text
+data = m·r·s₂ + b₂                    // Mul(r，r 在 16 个平面间复用) → Muls(s₂) → Add(b₂)
+softmax(每行 4 个) + ε                 // SoftmaxCompactRows：max → sub → exp → sum → div → +ε
+列归一                                 // NormalizeCompactCols，第 1 次
+for 19 轮：                            // hc_sinkhorn_iters = 20
+    行归一                             // NormalizeCompactRows
+    列归一                             // NormalizeCompactCols
+```
+
+- 行归约：4 个平面相加（`ReduceCompactRows<false>`）；列归约：跨 4 个平面按 n 步进（`ReduceCompactCols`）
+- 归一化：`Reduce → Adds(ε) → Div`，四个平面循环 4 次，每轮约 16 条向量指令处理**一整批 token**（[L591-L611](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L591-L611)）
+- 第 0 轮只做列归一（行和已由 softmax 保证），之后行、列交替，**最后一轮落在列归一**——所以列和精确为 1，行和逐轮收敛
+
+**⑦ 还原与写回。** `GatherElementMajorToCompact` 把 16 个平面转回「每 token 连续 16 个」，再 `CopyOut` 一次写 `rows × 16` 到 `combFragGm[globalRowOffset × 16]`——GM 行距正好 16，所以这里能一条指令搬完整批，不像 `post` 那样要逐行。
+
+**输出语义。** `comb` 按 `[源流, 目标流]` 存储：第 $c$ 条输出流用的是「每一行的第 $c$ 个元素」（[hc_post_d_split.h:L329-L343](../../../../csrc/moe/hc_post/op_kernel/hc_post_d_split.h#L329-L343)）。所以写盘时不需要再转置，`hc_post` 直接按这个下标读即可。
 
 ### 4.3 hc\_post
 

@@ -1,48 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="320" viewBox="0 0 1180 320">
-<defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 z" fill="#94a3b8"/></marker></defs>
-<rect width="1180" height="320" fill="#ffffff"/>
-<text x="590" y="30" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="17" font-weight="700" fill="#0f172a">r 的推导：ws3 三块部分和 → 每 token 一个平方和 → 归一化</text>
-<text x="590" y="50" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">入口 CalcRsqrt（hc_pre_m_k_split_core.h:L409-L431），每个核对自己那段行调用一次</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="230" viewBox="0 0 980 230" font-family="sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
 
-<rect x="30" y="70" width="220" height="140" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.6"/>
-<text x="140" y="94" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#334155">ws3 · 平方和部分和</text>
-<text x="140" y="116" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">[3][2048][16] fp32 · 384 KB</text>
-<text x="140" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">维 0 = K 段：K0 / K1 / K2</text>
-<text x="140" y="156" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">维 2 = 16×16 Gram 的一行</text>
-<text x="140" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">每段只累加了自己那段 K</text>
-<text x="140" y="192" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">所以 3 段必须相加</text>
+  <text x="30" y="32" font-size="15" font-weight="600" fill="#1e293b">r 的推导：ws3 的三段部分和 → 每行的 r</text>
+  <text x="30" y="56" font-size="13" fill="#475569">r_i = 1 / √( Σx²_i / 28672 + 1e-6 )</text>
 
-<rect x="290" y="70" width="250" height="140" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
-<text x="415" y="94" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1d4ed8">① 跨 3 段相加</text>
-<text x="415" y="116" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">CopyIn → ReduceSumARAPerf</text>
-<text x="415" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">CopyIn 一次搬 3 段（nBurst = 3，</text>
-<text x="415" y="155" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">按 bs×16 跳段），落到 UB 的 [3][rows][16]</text>
-<text x="415" y="173" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">ReduceSumARAPerf(dim1 = 3)：</text>
-<text x="415" y="190" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">先搬 K0 当底，再 Add K1、K2</text>
-<text x="415" y="204" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">→ 每 token 完整的 [16] 列</text>
+  <!-- 1. ws3 -->
+  <rect x="30" y="78" width="155" height="92" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="107" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#312e81">ws3 三段部分和</text>
+  <text x="107" y="127" font-size="11" text-anchor="middle" fill="#4338ca">[3][2048][16] fp32</text>
+  <text x="107" y="146" font-size="11" text-anchor="middle" fill="#4338ca">每 token 16 slot</text>
 
-<rect x="580" y="70" width="250" height="140" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
-<text x="705" y="94" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#15803d">② 取对角</text>
-<text x="705" y="116" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">GatherMaskByDiagonal</text>
-<text x="705" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">maskPattern 由 SetGatherMaskPattern</text>
-<text x="705" y="155" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">按 rowFactor + 15 生成循环掩码</text>
-<text x="705" y="173" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">对角相位 = globalRowOffset % 16</text>
-<text x="705" y="190" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">→ 每 token 一个 Σx²</text>
-<text x="705" y="204" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">（28672 个元素的平方和）</text>
+  <!-- 2. 跨段相加 -->
+  <rect x="225" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="302" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">跨段相加</text>
+  <text x="302" y="127" font-size="11" text-anchor="middle" fill="#64748b">ReduceSum</text>
+  <text x="302" y="146" font-size="11" text-anchor="middle" fill="#64748b">dim1 = 3</text>
 
-<rect x="870" y="70" width="280" height="140" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.6"/>
-<text x="1010" y="94" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#4338ca">③ 归一化 → r</text>
-<text x="1010" y="116" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">Muls → Adds → Sqrt → Div</text>
-<text x="1010" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">Muls(1/k)，k = 4 × 7168 = 28672</text>
-<text x="1010" y="156" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">Adds(normEps)，ε = 1e-6</text>
-<text x="1010" y="174" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">Sqrt → Div(1, ·) 取倒数</text>
-<text x="1010" y="192" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#4338ca">r (rows,) fp32 · 每组各算一遍</text>
+  <!-- 3. 取对角 -->
+  <rect x="420" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="497" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">按相位取对角</text>
+  <text x="497" y="127" font-size="11" text-anchor="middle" fill="#64748b">GatherMask</text>
+  <text x="497" y="146" font-size="11" text-anchor="middle" fill="#64748b">offset = row % 16</text>
 
-<line x1="250" y1="140" x2="286" y2="140" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
-<line x1="540" y1="140" x2="576" y2="140" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
-<line x1="830" y1="140" x2="866" y2="140" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+  <!-- 4. 归一化 -->
+  <rect x="615" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="692" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">归一化</text>
+  <text x="692" y="127" font-size="11" text-anchor="middle" fill="#64748b">×1/k → +ε → √ → 1/·</text>
+  <text x="692" y="146" font-size="11" text-anchor="middle" fill="#64748b">k = 28672</text>
 
-<text x="590" y="242" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#334155">r[i] = 1 / sqrt( s_i / 28672 + 1e-6 )，s_i = Σ_{j=0}^{28671} x[i,j]²（4 条流 × 7168 一起算一个均值）</text>
-<text x="590" y="268" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#64748b">对角之外是 token 间点积，Part 2 丢弃；16 行取对角不是把 16 个数相加，而是每个 token 只取自己那一格</text>
-<text x="590" y="292" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#64748b">源文件：hc_pre_m_k_split_core.h:L409-L431（CalcRsqrt）；辅助函数在 hc_pre_base.h：ReduceSumARAPerf L510、GatherMaskByDiagonal L90</text>
+  <!-- 5. r -->
+  <rect x="810" y="78" width="140" height="92" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="880" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#065f46">r</text>
+  <text x="880" y="127" font-size="11" text-anchor="middle" fill="#047857">每行 1 个 float</text>
+  <text x="880" y="146" font-size="11" text-anchor="middle" fill="#047857">留 UB，不落 GM</text>
+
+  <!-- arrows -->
+  <line x1="187" y1="124" x2="222" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="382" y1="124" x2="417" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="577" y1="124" x2="612" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="772" y1="124" x2="807" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- 注 -->
+  <text x="30" y="200" font-size="11" fill="#64748b">① 一条 DMA 搬完 3 段（nBurst=3）</text>
+  <text x="330" y="200" font-size="11" fill="#64748b">② 沿段维求和，3 段合并成 1 份</text>
+  <text x="640" y="200" font-size="11" fill="#64748b">③ 16 个 slot 只取 1 个　④ 标量运算，步间 PipeBarrier</text>
 </svg>
