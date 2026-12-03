@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="360" viewBox="0 0 940 360" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <rect width="940" height="360" fill="#ffffff"/>
+  <text x="30" y="42" font-size="20" font-weight="700" fill="#1f2937">⑥ 写回：y 按 D 块、post 逐行</text>
+  <text x="30" y="66" font-size="12.5" fill="#6b7280">两者形状与行距不同，CopyOut 的粒度也不同</text>
+
+  <rect x="30" y="92" width="420" height="196" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="46" y="118" font-size="13" font-weight="700" fill="#2f5a38">y / post 的行距差异</text>
+
+  <g font-size="11">
+    <rect x="46" y="134" width="180" height="52" rx="5" fill="#eaf5ec" stroke="#5c8a63"/>
+    <text x="58" y="154" font-size="11.5" font-weight="600" fill="#2f5a38">y（UB）</text>
+    <text x="58" y="174" font-size="10.5" fill="#4a7a52">一行 3584 连续</text>
+
+    <rect x="238" y="134" width="196" height="52" rx="5" fill="#fff4e5" stroke="#c98a3a"/>
+    <text x="250" y="154" font-size="11.5" font-weight="600" fill="#4a3110">y（GM）</text>
+    <text x="250" y="174" font-size="10.5" fill="#8a6630">行距 d，按 dLoop 分块</text>
+
+    <rect x="46" y="198" width="180" height="52" rx="5" fill="#eaf0fb" stroke="#4f6fa8"/>
+    <text x="58" y="218" font-size="11.5" font-weight="600" fill="#243f66">post（UB）</text>
+    <text x="58" y="238" font-size="10.5" fill="#3d5f8f">行距 8（4 → pad 8）</text>
+
+    <rect x="238" y="198" width="196" height="52" rx="5" fill="#fdecec" stroke="#c46a6a"/>
+    <text x="250" y="218" font-size="11.5" font-weight="600" fill="#4a1d1d">post（GM）</text>
+    <text x="250" y="238" font-size="10.5" fill="#8a4a4a">行距 4，非 block 整数倍</text>
+  </g>
+  <text x="46" y="272" font-size="10.5" fill="#94a3b8">8 与 4 不成 block 关系 → 无法一次 DataCopyPad 批量搬</text>
+
+  <rect x="470" y="92" width="440" height="92" rx="10" fill="#eaf5ec" stroke="#5c8a63"/>
+  <text x="486" y="118" font-size="13" font-weight="700" fill="#2f5a38">y 的写回</text>
+  <text x="486" y="140" font-size="11.5" fill="#3f6b47">for row × for dLoop：每次 CopyOut curDFactor 列（4 流已合并）</text>
+  <text x="486" y="160" font-size="11.5" fill="#3f6b47">尾块 curDFactor = tailDFactor（3584 的余数）</text>
+
+  <rect x="470" y="196" width="440" height="92" rx="10" fill="#eaf0fb" stroke="#4f6fa8"/>
+  <text x="486" y="222" font-size="13" font-weight="700" fill="#243f66">post 的写回</text>
+  <text x="486" y="244" font-size="11.5" fill="#3d5f8f">for row：CopyOut 4 个值，逐行搬</text>
+  <text x="486" y="264" font-size="11.5" fill="#3d5f8f">批量攒在 postQue，写的时候仍按行拆</text>
+
+  <text x="30" y="326" font-size="12" fill="#475569">y 的缓冲按「一行份量」开，靠 dLoop 复用；post 的 4 个值太小，批量搬的收益抵不过对齐开销。</text>
+  <text x="30" y="346" font-size="12" fill="#475569">两处写回都在行循环里，区别只是 y 多一层 D 块循环。</text>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="380" viewBox="0 0 940 380" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#5b7fb5"/>
+    </marker>
+  </defs>
+  <rect width="940" height="380" fill="#ffffff"/>
+  <text x="30" y="42" font-size="20" font-weight="700" fill="#1f2937">② 搬 mixes 并跨段求和：ws2 前 8 列 → UB (rows, 8)</text>
+  <text x="30" y="66" font-size="12.5" fill="#6b7280">ws2 行距 128，前 8 列有效；pre 取 0–3，post 取 4–7，各按 3 个 K 段累加</text>
+
+  <rect x="30" y="90" width="380" height="200" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="46" y="114" font-size="13" font-weight="700" fill="#334155">ws2 [3][2048][128]（一拍段）</text>
+
+  <g font-size="11" fill="#475569">
+    <rect x="46" y="126" width="330" height="42" rx="4" fill="#eef1f5" stroke="#cbd5e1"/>
+    <text x="56" y="146" font-size="11" fill="#64748b">K0 段</text>
+    <rect x="110" y="134" width="72" height="26" rx="3" fill="#eaf5ec" stroke="#5c8a63"/>
+    <text x="118" y="151" font-size="10.5" fill="#2f5a38">0–3 pre</text>
+    <rect x="186" y="134" width="72" height="26" rx="3" fill="#eaf0fb" stroke="#4f6fa8"/>
+    <text x="194" y="151" font-size="10.5" fill="#243f66">4–7 post</text>
+    <rect x="262" y="134" width="100" height="26" rx="3" fill="#ffffff" stroke="#dbe2ea" stroke-dasharray="3 3"/>
+    <text x="272" y="151" font-size="10" fill="#94a3b8">8–23 comb（B 组）</text>
+
+    <rect x="46" y="176" width="330" height="42" rx="4" fill="#eef1f5" stroke="#cbd5e1"/>
+    <text x="56" y="196" font-size="11" fill="#64748b">K1 段</text>
+    <rect x="110" y="184" width="72" height="26" rx="3" fill="#eaf5ec" stroke="#5c8a63"/>
+    <rect x="186" y="184" width="72" height="26" rx="3" fill="#eaf0fb" stroke="#4f6fa8"/>
+
+    <rect x="46" y="226" width="330" height="42" rx="4" fill="#eef1f5" stroke="#cbd5e1"/>
+    <text x="56" y="246" font-size="11" fill="#64748b">K2 段</text>
+    <rect x="110" y="234" width="72" height="26" rx="3" fill="#eaf5ec" stroke="#5c8a63"/>
+    <rect x="186" y="234" width="72" height="26" rx="3" fill="#eaf0fb" stroke="#4f6fa8"/>
+  </g>
+  <text x="46" y="282" font-size="10.5" fill="#94a3b8">每段 rows × 128，跨段跳 CeilAlign(bs,16)×128 − rows×128</text>
+
+  <line x1="416" y1="160" x2="500" y2="160" stroke="#5c8a63" stroke-width="2" marker-end="url(#a)"/>
+  <text x="420" y="150" font-size="11" fill="#2f5a38">第 1 趟 0–3，outerLoop=3</text>
+  <line x1="416" y1="232" x2="500" y2="232" stroke="#4f6fa8" stroke-width="2" marker-end="url(#a)"/>
+  <text x="420" y="252" font-size="11" fill="#243f66">第 2 趟 4–7，outerLoop=3</text>
+
+  <rect x="520" y="110" width="390" height="180" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="536" y="134" font-size="13" font-weight="700" fill="#334155">UB：ReduceSumARAPerf 后</text>
+
+  <rect x="536" y="150" width="358" height="56" rx="5" fill="#eaf5ec" stroke="#5c8a63"/>
+  <text x="550" y="172" font-size="12" font-weight="600" fill="#2f5a38">pre 平面 (rows, 4) → pad 到 8</text>
+  <text x="550" y="193" font-size="11" fill="#4a7a52">结果原地变成 pre</text>
+
+  <rect x="536" y="216" width="358" height="56" rx="5" fill="#eaf0fb" stroke="#4f6fa8"/>
+  <text x="550" y="238" font-size="12" font-weight="600" fill="#243f66">post 平面 (rows, 4) → pad 到 8</text>
+  <text x="550" y="259" font-size="11" fill="#3d5f8f">批末统一算 post</text>
+
+  <text x="536" y="292" font-size="10.5" fill="#94a3b8">两块相邻存放：偏移 0 与 rows × hcMultAlign</text>
+
+  <text x="30" y="330" font-size="12" fill="#475569">一次搬运、一次跨段求和就得到 pre / post 两份输入；区别只在取哪 4 列。</text>
+  <text x="30" y="352" font-size="12" fill="#475569">UB 行距 8（hcMultAlign），后 4 列是补齐位，不参与计算。</text>
+</svg>

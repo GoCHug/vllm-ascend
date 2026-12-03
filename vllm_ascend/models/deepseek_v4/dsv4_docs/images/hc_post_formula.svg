@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="360" viewBox="0 0 860 360" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#8a6fb0"/>
+    </marker>
+    <marker id="b" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#c98a3a"/>
+    </marker>
+  </defs>
+  <rect width="860" height="360" fill="#ffffff"/>
+  <text x="30" y="38" font-size="19" font-weight="700" fill="#1f2937">hc_post 的一条输出流：4 条残差加权 + 1 份子层输出</text>
+  <text x="30" y="60" font-size="11.5" fill="#6b7280">c 取 0…3 即完整的 4 条输出流，每条都按同一结构计算</text>
+
+  <g font-size="12">
+    <rect x="40" y="92" width="150" height="40" rx="6" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="60" y="117" fill="#243040">residual₀</text>
+
+    <rect x="40" y="148" width="150" height="40" rx="6" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="60" y="173" fill="#243040">residual₁</text>
+
+    <rect x="40" y="204" width="150" height="40" rx="6" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="60" y="229" fill="#243040">residual₂</text>
+
+    <rect x="40" y="260" width="150" height="40" rx="6" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="60" y="285" fill="#243040">residual₃</text>
+  </g>
+
+  <g stroke="#8a6fb0" stroke-width="1.6" marker-end="url(#a)">
+    <line x1="196" y1="112" x2="406" y2="168"/>
+    <line x1="196" y1="168" x2="406" y2="176"/>
+    <line x1="196" y1="224" x2="406" y2="184"/>
+    <line x1="196" y1="280" x2="406" y2="192"/>
+  </g>
+  <g font-size="10.5" fill="#6b5a8a">
+    <text x="250" y="128">comb[0,c]</text>
+    <text x="250" y="170">comb[1,c]</text>
+    <text x="250" y="216">comb[2,c]</text>
+    <text x="250" y="268">comb[3,c]</text>
+  </g>
+
+  <rect x="40" y="312" width="150" height="34" rx="6" fill="#fff4e5" stroke="#c98a3a"/>
+  <text x="60" y="334" font-size="12" fill="#4a3110">u（子层输出）</text>
+  <line x1="196" y1="329" x2="406" y2="206" stroke="#c98a3a" stroke-width="2" marker-end="url(#b)"/>
+  <text x="256" y="300" font-size="10.5" fill="#8a6630">post[c]</text>
+
+  <circle cx="440" cy="180" r="30" fill="#fdecec" stroke="#c46a6a"/>
+  <text x="430" y="187" font-size="17" fill="#4a1d1d">Σ</text>
+
+  <line x1="472" y1="180" x2="546" y2="180" stroke="#5c8a63" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="554" y="154" width="130" height="52" rx="8" fill="#eaf4ea" stroke="#5c8a63"/>
+  <text x="570" y="177" font-size="12.5" font-weight="600" fill="#1d3524">x′_c</text>
+  <text x="570" y="195" font-size="10" fill="#4a7a52">(T, 7168)</text>
+
+  <rect x="700" y="88" width="130" height="184" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="714" y="110" font-size="11" font-weight="600" fill="#334155">c = 0…3</text>
+  <g font-size="10.5" fill="#475569">
+    <text x="714" y="134">c=0：输出流 0</text>
+    <text x="714" y="156">c=1：输出流 1</text>
+    <text x="714" y="178">c=2：输出流 2</text>
+    <text x="714" y="200">c=3：输出流 3</text>
+  </g>
+  <text x="714" y="232" font-size="10" fill="#94a3b8">每条都复用同一份</text>
+  <text x="714" y="248" font-size="10" fill="#94a3b8">residual 与 u</text>
+</svg>

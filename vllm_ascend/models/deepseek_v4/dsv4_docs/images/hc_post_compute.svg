@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="380" viewBox="0 0 940 380" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#5b7fb5"/>
+    </marker>
+  </defs>
+  <rect width="940" height="380" fill="#ffffff"/>
+  <text x="30" y="40" font-size="20" font-weight="700" fill="#1f2937">一个 token 的计算：post·u 打底，4 条 residual 加权累加</text>
+  <text x="30" y="64" font-size="12.5" fill="#6b7280">每个 D 块（2048 列）走一遍；post / comb 只搬一次，跨 D 块复用</text>
+
+  <rect x="30" y="86" width="210" height="150" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="46" y="110" font-size="12.5" font-weight="600" fill="#334155">每 token 只搬一次</text>
+  <g font-size="11">
+    <rect x="46" y="122" width="178" height="46" rx="5" fill="#fff4e5" stroke="#c98a3a"/>
+    <text x="58" y="142" font-size="11" fill="#4a3110">post (4)</text>
+    <text x="58" y="158" font-size="10" fill="#8a6630">→ Brcb：4 路输出权重</text>
+
+    <rect x="46" y="176" width="178" height="46" rx="5" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="58" y="196" font-size="11" fill="#3d2a63">comb (4×4)</text>
+    <text x="58" y="212" font-size="10" fill="#6b5a8a">补到 4×8，行 i 即源流 i 的权重</text>
+  </g>
+
+  <line x1="244" y1="160" x2="286" y2="160" stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)"/>
+
+  <rect x="294" y="86" width="250" height="150" rx="10" fill="#eaf0fb" stroke="#4f6fa8"/>
+  <text x="310" y="110" font-size="12.5" font-weight="600" fill="#243f66">每个 D 块</text>
+  <g font-size="11" fill="#243f66">
+    <rect x="310" y="122" width="218" height="44" rx="5" fill="#ffffff" stroke="#9fb4d4"/>
+    <text x="322" y="140" font-size="11">搬 x（u）2048 列 → cast fp32</text>
+    <text x="322" y="158" font-size="10" fill="#5b7ba8">DataCopyInX</text>
+
+    <rect x="310" y="176" width="218" height="44" rx="5" fill="#ffffff" stroke="#9fb4d4"/>
+    <text x="322" y="194" font-size="11">out_c = post_c · u</text>
+    <text x="322" y="212" font-size="10" fill="#5b7ba8">DoMal，4 条输出流初值</text>
+  </g>
+
+  <line x1="548" y1="160" x2="590" y2="160" stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)"/>
+
+  <rect x="598" y="86" width="312" height="150" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="614" y="110" font-size="12.5" font-weight="600" fill="#334155">for i = 0…3（源流）</text>
+  <g font-size="11">
+    <rect x="614" y="120" width="280" height="34" rx="5" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="626" y="142" font-size="10.5" fill="#243040">搬 residual(i)（4 条流 × 2048）→ cast</text>
+
+    <rect x="614" y="160" width="280" height="34" rx="5" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="626" y="182" font-size="10.5" fill="#3d2a63">Brcb comb 第 i 行 → 4 路权重</text>
+
+    <rect x="614" y="200" width="280" height="28" rx="5" fill="#fdecec" stroke="#c46a6a"/>
+    <text x="626" y="219" font-size="10.5" fill="#4a1d1d">Mul → Add 累加进 out（4 条流）</text>
+  </g>
+
+  <line x1="756" y1="240" x2="756" y2="262" stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)"/>
+
+  <rect x="598" y="268" width="312" height="46" rx="10" fill="#eaf5ec" stroke="#5c8a63"/>
+  <text x="614" y="288" font-size="11.5" font-weight="600" fill="#2f5a38">cast bf16 → CopyOut y（4 × 2048）</text>
+  <text x="614" y="306" font-size="10" fill="#4a7a52">整块算完再写，减少搬运次数</text>
+
+  <rect x="30" y="254" width="540" height="60" rx="8" fill="#ffffff" stroke="#dbe2ea"/>
+  <text x="46" y="276" font-size="11.5" fill="#334155">x′_c = post_c · u + Σᵢ comb[i][c] · residual_i　（c = 0…3）</text>
+  <text x="46" y="298" font-size="10.5" fill="#64748b">每条输出流 5 次乘加；全程 fp32，最后一次 CAST_RINT 回 bf16</text>
+
+  <text x="30" y="340" font-size="12" fill="#475569">注意搬入顺序：先 post/comb（每 token 一次），再逐 D 块搬 x 与 residual；</text>
+  <text x="30" y="362" font-size="12" fill="#475569">residual 是 4 条流一起搬，所以 comb 的第 i 行正好对上一次 4 路乘加。</text>
+</svg>

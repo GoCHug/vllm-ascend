@@ -1100,35 +1100,51 @@ Process()
 
 这也是下面 UB 图里 y 段缓冲只按 1 行开的原因：D 太宽，4 行一起放不下。
 
-一批4行封顶，原因在 UB 的构成：y 那四个缓冲固定占 140 KB、且只按 1 行开，加批对 y 毫无帮助；pre/post 自己每多一行只多约 1.2 KB，4 行已经够摊薄 sigmoid/mul 链的屏障开销，再往上收益递减。
+一批4行封顶，原因在 UB 的构成：y 那四个缓冲固定占 140 KB、且只按 1 行开，加批对 y 毫无帮助；
 
 UB 怎么分（191.75 KB 可用，4 行批用掉 145.7 KB）：
 
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
-│ ███████████████████████████████  140.0 KB (73%)  y 段              │
-│ █                                  5.7 KB ( 3%)  pre/post 段       │
-│ ███████████                       46.1 KB (24%)  空闲              │
+│ ██████████████████████████████████  140.0 KB (73%)  y 段            │
+│ █████                                5.7 KB ( 3%)  共享 + pre/post   │
+│ ███████████                         46.1 KB (24%)  空闲             │
 └────────────────────────────────────────────────────────────────────┘
 
-y 段（固定，与批大小无关，140.0 KB）
+① 共同准备（一次；pre / post 都从这里取数）
+  squareSumQue     2 槽 × 3 段 × (4, 16) = 1.5 KB   // Σx² 三段 → r
+  squareReduceBuf  1 块 × (4, 16)        = 256 B    // 跨段求和暂存
+  rsqrt / rowBrcb / mask                 ≈ 0.2 KB   // r、r 的广播、对角 mask
+  mixesQue01       2 槽 × 3 段 × (4, 8)  = 1.5 KB   // 0–3 列 pre、4–7 列 post，一次搬
+  mixes01ReduceBuf 1 块 × (4, 8)         = 128 B    // 跨段求和后：前 4 列原地变 pre
+  hcBaseBuf0/1     hc_base[0:4] / [4:8]  = 64 B
+  hcBrcbBuf1       base 行广播 (4, 8)     = 1.0 KB
+
+② pre 段（读 mixes 前 4 列，结果原地写回同一块）
+  无独有缓冲
+
+③ y 段（固定 1 行，与批大小无关，140.0 KB）
   xQue      2 槽 × (1 行 × 4 流 × 3584 列) bf16 = 56.0 KB（每槽 28 KB）
   yQue      2 槽 × (1 行 × 3584 列) bf16        = 14.0 KB（每槽  7 KB）
   xCastBuf  1 块 × (1 行 × 4 流 × 3584 列) fp32 = 56.0 KB
   yCastBuf  1 块 × (1 行 × 3584 列) fp32        = 14.0 KB
 
-cast 这 70 KB 是干活时的暂存区，无需 2 槽，流水重叠靠的是 xQue/yQue 那 2 槽。
-vector 只认 fp32，而 x 进来是 bf16、y 出去也是 bf16，xCastBuf / yCastBuf 是中转站
-
-pre/post 段（随批涨，4 行时 5.7 KB）
-  mixesQue01    2 槽 × 3 段 × (4, 8)      = 1.5 KB
-  squareSumQue  2 槽 × 3 段 × (4, 16)     = 1.5 KB
-  postQue       2 槽 × (4, 8)             = 256 B
-  hcBrcbBuf1    4 × 8 行广播              = 1.0 KB
-  rsqrt / rowBrcb / mask / reduce / base  ≈ 1.4 KB
+④ post 段（读 mixes 后 4 列，攒整批再写）
+  postQue   2 槽 × (4, 8) = 256 B
 ```
 
-`yRowFactor = stage2RowFactor = 1`，所以 x/y 的槽都只按**一行**开——一个 `xQue` 槽里装的是「4 条流 × 3584 列」；只有 pre/post 段按 `prePostRowFactor = 4` 开槽。
+**顺序是 pre → y → post，但 pre / post 的输入同源。** 一批里 mixes 只搬一次（3 段 × 8 列）、只跨段求和一次，得到 `(4,8)`：`ProcessPre` 拿前 4 列算出 `pre`（原地写回），`y` 的行循环用它加权，行循环结束后 `ProcessPost` 用同一块 buffer 的后 4 列算 `post`。所以「一起」只在**输入与中间量**这一层——一份 mixes、一份 `r`、一份 base 广播；运算时序仍分三段，pre 必须早于 y，post 与 y 无关、放到行循环外按整批算，省掉每行一次的 sigmoid/mul 同步。
+
+| 阶段 | 缓冲 | 干什么 |
+| --- | --- | --- |
+| 共同准备 | `squareSumQue` / `squareReduceBuf` / `maskPatternBuf` / `rsqrtBuf` / `rowBrcbBuf0` | 算 `r` 并广播成 `(4,8)` |
+| 共同准备 | `mixesQue01` / `mixes01ReduceBuf` | 搬 mixes 8 列、跨 3 段求和 |
+| 共同准备 | `hcBaseBuf0/1` / `hcBrcbBuf1` | 常驻 base 与行广播 |
+| pre 段 | 无独有缓冲 | 读前 4 列，结果原地写回 |
+| y 段 | `xQue` / `yQue` / `xCastBuf` / `yCastBuf` | 搬 x、bf16↔fp32、写 y |
+| post 段 | `postQue` | 整批 post 攒够再逐行 `CopyOut` |
+
+`*Que` 负责进出（双槽、和 MTE2/V 流水搭接），`*Buf` 是一次性暂存（单块）；`xCastBuf` / `yCastBuf` 只服务 `y` 的 bf16↔fp32 转换（70 KB 暂存、无需双槽，重叠靠 `xQue` / `yQue`），与 pre/post 无关。
 
 **一批走六步**（`ProcessPrePostBatch`，[L674](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L674)）：
 
@@ -1140,8 +1156,6 @@ pre/post 段（随批涨，4 行时 5.7 KB）
 | ④ | 逐行 × 2 个 D 块：重读 `x` → `y` | `CopyIn` + `ProcessY` + `CopyOut` | `(rows, 7168)` |
 | ⑤ | 后 4 列 → `post` | `ProcessPost` | `(rows, 4)` |
 | ⑥ | 写回 | `CopyOut`：`y` 逐块、`post` 逐行 | — |
-
-![pre/post 组：r 与 m 先算，pre 后逐行算 y，批末统一 post](images/hc_pre_part2_prepost.svg)
 
 **① 算 `r`**（`CalcRsqrt`，[L409](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L409)）。ws3 里存着 3 段 `Σx²` 部分和，每 token 占 16 个 float——AIC 按 16 行一组的 Gram 分形写回，只有第 `i % 16` 个有用。四步还原成每行的 `r`，只留在 UB：
 
@@ -1156,15 +1170,45 @@ pre/post 段（随批涨，4 行时 5.7 KB）
 
 ![r 的推导：ws3 三段部分和 → 跨段相加 → 按相位取对角 → 归一化](images/hc_pre_part2_r.svg)
 
+该步骤调用链如下：
+
+```text
+CalcRsqrt()                                L409
+├─ CopyIn                                 DataCopyPad，nBurst = 3
+├─ ReduceSumARAPerf                       dim0 = 1, dim1 = 3
+├─ GatherMaskByDiagonal                   相位 = globalRowOffset % 16
+└─ Muls → Adds → Sqrt → Div               步间 PipeBarrier
+```
+
 **② 搬 mixes 并跨段求和。** ws2 的前 8 列按 K 段搬两趟：第一趟取第 0–3 列（给 `pre`），第二趟取第 4–7 列（给 `post`），每次抓 `rows × 4` 个元素、GM 行距 128、`outerLoop = 3` 跨 3 个 K 段。归约后 UB 里得到两块 `(rows, 8)` 的平面：第一块是 `pre` 的 4 个值（pad 到 8），第二块是 `post` 的 4 个。
 
-**③ 算 pre**（`ProcessPre`，[L489](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L489)）。第一块平面原地变成 `pre`，五行指令：
+![搬 mixes：ws2 前 8 列分两趟跨 3 段求和，UB 里得到 pre / post 两块平面](images/hc_pre_part2_mix.svg)
 
+该步骤调用链如下：
+
+```text
+ProcessPrePostBatch()                      L674
+├─ CopyInWithOuterFor（第 1 趟）           0–3 列，outerLoop = 3
+├─ CopyInWithOuterFor（第 2 趟）           4–7 列，outerLoop = 3
+└─ ReduceSumARAPerf                        dim0 = 2, dim1 = 3 → 两块 (rows,8)
 ```
-mix *= r   →   mix *= s0   →   mix += b0   →   sigmoid   →   pre += ε
-```
+
+**③ 算 pre**（`ProcessPre`，[L489](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L489)）。第一块平面原地变成 `pre`，五行指令。
 
 `r` 先按行广播（`needBrc = true`），`b0` 沿列广播。`pre` 是 **sigmoid + ε**，不是 softmax——4 个权重之和不等于 1，所以 `y` 的尺度可以大于单条流。
+
+![算 pre：mixes 前 4 列 ×r → ×s0 → +b0 → sigmoid → +ε，原地写回](images/hc_pre_part2_pre.svg)
+
+该步骤调用链如下：
+
+```text
+ProcessPre()                               hc_pre_base.h L489
+├─ Mul(m, r)                               r 按行广播
+├─ Muls(·, s0)
+├─ Adds(·, b0)                             b0 沿列广播
+├─ Sigmoid(·)
+└─ Adds(·, ε)                              结果原地覆盖前 4 列
+```
 
 **④ 算 y**（`ProcessYHc4`，[L626](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L626)）。按行、按 D 块从 **GM 重读 bf16 的 `x`**，不读 ws1 的 fp32 副本（那是 cube 的私有布局，早被后面的 token 块覆盖了）：
 
@@ -1174,22 +1218,50 @@ CopyIn(4 条流 × 3584 列) → cast fp32 → 4 个 pre 权重 Brcb → 1×Mul 
 
 省在权重上：4 个 `pre` 值 Brcb 成 4 个「8 个相同 float」的 block，靠 `src1BlkStride = 0` 在整行内复用，整行只需 4 条向量指令。
 
-![A2 pre + y：ws2 前 8 列](images/hc_pre_part2_pre_y.svg)
+![算 y：GM 重读 bf16 x → cast → 4 个 pre 权重 Brcb → Mul + 3×MulAddDst → cast 回 bf16 → 写回](images/hc_pre_part2_y.svg)
 
-**⑤ 算 post**（`ProcessPost`，[L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）。同一块 UB 的第二块平面，换成 `s1` / `b1`，结构与 `pre` 完全一样，只有最后一步不同：
+该步骤调用链如下：
 
+```text
+ProcessYHc4()                              hc_pre_base.h L626
+├─ Cast(bf16 → fp32)
+├─ Brcb(pre) × 4                           src1BlkStride = 0
+├─ Mul + MulAddDst × 3                     y = Σ preⱼ xⱼ
+└─ Cast(fp32 → bf16)
 ```
-mix *= r  →  mix *= s1  →  mix += b1  →  sigmoid  →  post *= 2
-```
+
+**⑤ 算 post**（`ProcessPost`，[L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）。同一块 UB 的第二块平面，换成 `s1` / `b1`，结构与 `pre` 完全一样，只有最后一步不同。
 
 它传 `needBrc = false` 是**依赖**不是开关——直接复用 ③ 里已经广播好的 `r`（同一块 UB），所以 `pre` 必须排在 `post` 前面。`post ∈ (0, 2)`，中心约 1：既能削到 0，也能放大 2 倍。
 
 ![A3 post：ws2 第 4–7 列](images/hc_pre_part2_post.svg)
 
+该步骤调用链如下：
+
+```text
+ProcessPost()                              hc_pre_base.h L727
+├─ Mul(m, r)                               复用已广播的 r（needBrc = false）
+├─ Muls(·, s1)
+├─ Adds(·, b1)
+├─ Sigmoid(·)
+└─ Muls(·, 2)                              输出 ∈ (0, 2)
+```
+
 **⑥ 写回的两个细节。**
 
-- `y`：按 D 块逐块 `CopyOut`（4 条流 × 3584 列），`y` 的 UB 缓冲只按一行份量开，所以外层要 `for row × for dLoop`。
+- `y`：按 D 块逐块 `CopyOut`（每块 3584 列，4 条流已在计算里加权合并），`y` 的 UB 缓冲只按一行份量开，所以外层要 `for row × for dLoop`。
 - `post`：**逐行** `CopyOut`。UB 行距是 8（`hcMultAlign`，4 列 pad 到 8），GM 行距是 4，不是 block 的整数倍，没法用一次 `DataCopyPad` 批量搬完。
+
+![写回：y 按 D 块 CopyOut，post 因行距 8 vs 4 只能逐行](images/hc_pre_part2_writeback.svg)
+
+该步骤调用链如下：
+
+```text
+ProcessPrePostBatch() 尾部
+├─ for row
+│   └─ for dLoop：CopyOut(y)                curDFactor 列（4 流已合并）
+└─ for row：CopyOut(post)                   4 个值，行距 8 → 4
+```
 
 **两个顺序不能换**：`pre` 必须在 `y` 之前（`y = Σ pre_j x_j`，`pre` 是权重），`pre` 也必须在 `post` 之前（`post` 复用 `pre` 广播好的 `r`）。这就是 `ProcessPrePostBatch` 里 `Pre` 在前、`Post` 在后的由来。
 
@@ -1215,7 +1287,7 @@ UB 分配（191.75 KB 可用，64 行批时约用 70 KB）：
 
 三处双槽分工不同：`mixesQue2` 与 `combFragQue` 是流水重叠（搬下一批与算当前批并行），`squareSumQue` 则是给 `CalcRsqrt` 搬 Σx² 用的。
 
-**一批走七步**（`ProcessSinkhornBatch`，[L774](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L774)）：
+**一批七步**（`ProcessSinkhornBatch`，[L774](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L774)）：
 
 | # | 做什么 | 关键调用 | 产出 |
 | --- | --- | --- | --- |
@@ -1227,11 +1299,46 @@ UB 分配（191.75 KB 可用，64 行批时约用 70 KB）：
 | 6 | softmax + 20 轮行/列归一 | `SoftmaxCompactRows` + `NormalizeCompact*` | 同上，双随机 |
 | 7 | 还原布局 + 写回 | `GatherElementMajorToCompact` + `CopyOut` | `(rows, 16)` |
 
-![Sinkhorn 组：16 列跨段求和 → softmax → 行列交替归一](images/hc_pre_part2_sinkhorn.svg)
+**① 算 `r`。** 与 A 组同一个 `CalcRsqrt`（[L409](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L409)），ws3 三段 `Σx²` 跨段相加、按相位取对角、归一化；64 行批时 `r` 只有 256 B，留 UB。
 
-**② 搬哪 16 列、怎么跨段。** comb 用的是 mixes 的第 8–23 列（`combOffset = hcMult × 2 = 8`），每 token 16 个值。`CopyInPartialCombCompact`（[L433](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L433)）用 3 次 `CopyIn` 逐段搬：每次 `rows` 个 burst、每 burst 16 个 float、段内按 128 行距跳、段与段之间按 `bs × 128` 跳。搬完 UB 里是 `(3, rows, 16)`。
+![r 的推导（同 A 组）：ws3 三段部分和 → 跨段相加 → 取对角 → 归一化](images/hc_pre_part2_r.svg)
 
-**④ 为什么要压成元素主序。** 自然布局是「每 token 连续 16 个」，但 Sinkhorn 每次操作的是**同一个元素在整批 token 上的值**。`GatherCompactToElementMajor`（[L447](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L447)）用 16 条 `GatherMask`（每元素一种 mask）把 `(rows, 16)` 转成 16 个平面，每个平面是一段连续行向量：
+该步骤调用链如下：
+
+```text
+CalcRsqrt()                                L409
+├─ CopyIn                                 3 段 Σx²
+├─ ReduceSumARAPerf                       dim0 = 1, dim1 = 3
+├─ GatherMaskByDiagonal                   相位 = globalRowOffset % 16
+└─ Muls → Adds → Sqrt → Div
+```
+
+**② 搬第 8–23 列。** comb 用 mixes 的 `combOffset = hcMult × 2 = 8` 起 16 列。`CopyInPartialCombCompact`（[L433](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L433)）用 3 次 `CopyIn` 逐段搬：每次 `rows` 个 burst、每 burst 16 个 float、段内按 128 行距跳、段与段之间按 `bs × 128` 跳，搬完是 `(3, rows, 16)`。
+
+![B2 comb：ws2 第 8–23 列](images/hc_pre_part2_comb.svg)
+
+该步骤调用链如下：
+
+```text
+ProcessSinkhornBatch()                     L774
+└─ CopyInPartialCombCompact()              L433
+   ├─ CopyIn（第 1 段）                    rows 个 burst × 16 float
+   ├─ CopyIn（第 2 段）                    段间跳 bs × 128
+   └─ CopyIn（第 3 段）
+```
+
+**③ 跨 3 段求和。** `ReduceSumARAPerf`（`dim0=1, dim1=3`）把 `(3, rows, 16)` 逐元素压成 `(rows, 16)`——此时每个 token 的 16 列才是完整的 comb logits。
+
+![跨段求和：(3, rows, 16) → 逐元素相加 → (rows, 16)](images/hc_pre_part2_comb_reduce.svg)
+
+该步骤调用链如下：
+
+```text
+ReduceSumARAPerf()                         dim0 = 1, dim1 = 3
+└─ (3, rows, 16) → (rows, 16)
+```
+
+**④ 压成元素主序。** 自然布局是「每 token 连续 16 个」，但 Sinkhorn 每次操作的是**同一个元素在整批 token 上的值**。`GatherCompactToElementMajor`（[L447](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L447)）用 16 条 `GatherMask`（每元素一种 mask）转成 16 个平面：
 
 ```
 (rows,16)  行主序                 16 个平面（元素主序）
@@ -1240,14 +1347,37 @@ token1: b0..b15        ──►      平面1: a1,b1,c1,...
 ...
 ```
 
-这一步是整个 Sinkhorn 的效率来源：一条 `Add` / `Div` 同时处理**一批 token 的同一个元素**，而不是逐 token 做标量除法。最后 `GatherElementMajorToCompact`（[L463](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L463)）再按行转回原布局落盘。
+这一步是整个 Sinkhorn 的效率来源：一条 `Add` / `Div` 同时处理**一批 token 的同一个元素**，而不是逐 token 做标量除法。
 
-![B2 comb：ws2 第 8–23 列](images/hc_pre_part2_comb.svg)
+![压成元素主序：行主序 → 16 条 GatherMask → 16 个平面](images/hc_pre_part2_comb_gather.svg)
 
-**⑤⑥ 计算序列**（`ProcessCompactSinkhorn`，[L627](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L627)）。先做逐平面乘加，再跑 softmax + Sinkhorn：
+该步骤调用链如下：
 
 ```text
-data = m·r·s₂ + b₂                    // Mul(r，r 在 16 个平面间复用) → Muls(s₂) → Add(b₂)
+GatherCompactToElementMajor()              L447
+└─ GatherMask × 16                        每元素一种 mask → 16 个平面
+```
+
+**⑤ `m·r·s2 + b2`。** 16 个平面各做一次缩放加偏置，`r` 在平面间复用：
+
+```
+data = m·r·s₂ + b₂        Mul(r) → Muls(s₂) → Add(b₂)
+```
+
+![逐平面乘加：16 个平面 × r → × s2 → + b2](images/hc_pre_part2_comb_compute.svg)
+
+该步骤调用链如下：
+
+```text
+ProcessCompactSinkhorn()                   L627
+├─ Mul(·, r)                               16 个平面复用同一份 r
+├─ Muls(·, s2)
+└─ Add(·, b2)
+```
+
+**⑥ softmax + 20 轮行/列归一。** 先按行 softmax，再做 Sinkhorn 行列交替：
+
+```text
 softmax(每行 4 个) + ε                 // SoftmaxCompactRows：max → sub → exp → sum → div → +ε
 列归一                                 // NormalizeCompactCols，第 1 次
 for 19 轮：                            // hc_sinkhorn_iters = 20
@@ -1259,13 +1389,35 @@ for 19 轮：                            // hc_sinkhorn_iters = 20
 - 归一化：`Reduce → Adds(ε) → Div`，四个平面循环 4 次，每轮约 16 条向量指令处理**一整批 token**（[L591-L611](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L591-L611)）
 - 第 0 轮只做列归一（行和已由 softmax 保证），之后行、列交替，**最后一轮落在列归一**——所以列和精确为 1，行和逐轮收敛
 
-**⑦ 还原与写回。** `GatherElementMajorToCompact` 把 16 个平面转回「每 token 连续 16 个」，再 `CopyOut` 一次写 `rows × 16` 到 `combFragGm[globalRowOffset × 16]`——GM 行距正好 16，所以这里能一条指令搬完整批，不像 `post` 那样要逐行。
+![Sinkhorn 组：16 列跨段求和 → softmax → 行列交替归一](images/hc_pre_part2_sinkhorn.svg)
+
+该步骤调用链如下：
+
+```text
+ProcessCompactSinkhorn()                   L627
+├─ SoftmaxCompactRows()                    max → sub → exp → sum → div → +ε
+├─ NormalizeCompactCols()                  第 1 次
+└─ for 19 轮:
+   ├─ NormalizeCompactRows()               ReduceCompactRows<false>
+   └─ NormalizeCompactCols()               ReduceCompactCols
+```
+
+**⑦ 还原与写回。** `GatherElementMajorToCompact`（[L463](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L463)）把 16 个平面转回「每 token 连续 16 个」，再 `CopyOut` 一次写 `rows × 16` 到 `combFragGm[globalRowOffset × 16]`——GM 行距正好 16，所以能一条指令搬完整批，不像 `post` 那样要逐行。
+
+![还原并写回：16 平面 → (rows,16) → 一次 CopyOut](images/hc_pre_part2_comb_writeback.svg)
+
+该步骤调用链如下：
+
+```text
+GatherElementMajorToCompact()              L463
+└─ CopyOut                                 rows × 16，GM 行距 16
+```
 
 **输出语义。** `comb` 按 `[源流, 目标流]` 存储：第 $c$ 条输出流用的是「每一行的第 $c$ 个元素」（[hc_post_d_split.h:L329-L343](../../../../csrc/moe/hc_post/op_kernel/hc_post_d_split.h#L329-L343)）。所以写盘时不需要再转置，`hc_post` 直接按这个下标读即可。
 
 ### 4.3 hc\_post
 
-`hc_post` 与 `hc_pre` 对称：把子层输出的 1 条流按门控写回 4 条，并与「压缩前」的 4 条流做一次深度混合（[model.py:L789-L793](../model.py#L789-L793)）：
+`hc_post` 与 `hc_pre` 对称：`hc_pre` 把 4 条流压成 1 条送进子层，`hc_post` 把子层输出的 1 条流按门控写回 4 条，同时与「压缩前」的 4 条流做一次深度混合（[model.py:L789-L793](../model.py#L789-L793)）：
 
 ```python
 def hc_post(self, x, residual, post, comb):
@@ -1275,6 +1427,56 @@ def hc_post(self, x, residual, post, comb):
     )
     return y.squeeze(dim=0)
 ```
+
+#### 4.3.1 概述
+
+##### 4.3.1.1 算子定位
+
+公式（$c$ 为目标流，$j$ 为源流）：
+
+$$
+x'_{c} = \sum_{j=1}^{4} \mathrm{comb}_{j,c}\,\mathrm{residual}_{j} + \mathrm{post}_{c}\, u .
+$$
+
+其中 $u$ 是子层输出（代码里的 `x`）：`residual` $(T, 4, 7168)$ bf16、$u$ $(T, 7168)$ bf16、`post` $(T, 4)$ fp32、`comb` $(T, 4, 4)$ fp32，输出 $(T, 4, 7168)$ bf16。任取一条输出流 $c$ 都成立——每条输出流都是「4 条残差的加权和 + 1 份子层输出」：
+
+![hc_post 的一条输出流：4 条残差按 comb 加权、子层输出按 post 缩放，求和得到 x′_c](images/hc_post_formula.svg)
+
+五个加数、一个结果：$c$ 取 0…3 就是完整的 4 条输出流。
+
+三个特例，用来确认 `comb` 的语义没写反：
+
+- $\mathrm{comb} = I$、$\mathrm{post}_c = 1$：4 条彼此独立的残差；
+- $\mathrm{comb} = I$、$\mathrm{post}_c = 0$：子层被完全旁路，只剩原样传下去的 4 条流；
+- $\mathrm{comb} = J/4$（全 $1/4$）：退化成共享池，4 条流被打散成同一个平均。
+
+Sinkhorn 保证 `comb` 落在中间地带——既能重组，又不会把信息抹平。与 `hc_pre` 正好互补：`pre` 决定「这一层读哪条流」，`post` 决定「这一层写回哪条流、写多重」。
+
+##### 4.3.1.2 代码地图
+
+| 文件 | 作用 |
+| --- | --- |
+| [hc\_post\_def.cpp](../../../../csrc/moe/hc_post/op_host/hc_post_def.cpp) | 4 入 1 出，无 attr；注册 9 种 dtype 组合 |
+| [hc\_post\_proto.cpp](../../../../csrc/moe/hc_post/op_host/hc_post_proto.cpp) | 形状推导：输出 `(b, s, hc, d)`，`hc` 由 `residual` 推出 |
+| [hc\_post\_tiling.cpp](../../../../csrc/moe/hc_post/op_host/hc_post_tiling.cpp) | A2/A3 tiling：把 `(b, s)` 合成 `bs`，按 token 切核、按 2048 切 D |
+| [hc\_post\_tiling\_arch35.h](../../../../csrc/moe/hc_post/op_host/hc_post_tiling_arch35.h) | 950 tiling：`dOnceDealing = 4096`，按 dtype 设 TilingKey 0/1 |
+| [hc\_post.cpp](../../../../csrc/moe/hc_post/op_kernel/hc_post.cpp) | kernel 入口，按 TilingKey 分发 |
+| [hc\_post\_d\_split.h](../../../../csrc/moe/hc_post/op_kernel/hc_post_d_split.h) | A2/A3 唯一 kernel（TilingKey 0）：token 切核 + D 分块 |
+| [hc\_post\_float32.h](../../../../csrc/moe/hc_post/op_kernel/hc_post_float32.h) / [hc\_post\_bfloat16.h](../../../../csrc/moe/hc_post/op_kernel/hc_post_bfloat16.h) | 950 的两套 kernel（TilingKey 0 = fp32、1 = bf16） |
+
+##### 4.3.1.3 接口与调用链
+
+```text
+model.py:789  hc_post()                                   4 个 unsqueeze(0)
+└─ torch.ops._C_ascend.npu_hc_post
+   └─ torch_binding.cpp:L1493-L1517                      校验 3/4 维形状、建输出 y
+      └─ EXEC_NPU_CMD(aclnnHcPost, x, residual, post, comb, y)
+         ├─ aclnnHcPostGetWorkspaceSize                  按形状算 workspace
+         └─ aclnnHcPost                                  异步下发单 kernel
+            └─ hc_post.cpp                                 TilingKey 0 → HcPostDSplit
+```
+
+`EXEC_NPU_CMD` 把 aclnn 的两段式（取 workspace + 执行）包成一次调用，所以 Python 侧只看到一次算子调用。
 
 四个 `unsqueeze(0)`（出口再 `squeeze(0)`）不是装饰，是被 **torch 封装**的形状校验逼出来的。vLLM v1 把 batch 和 seq 压成了一维 `T`，模型内部所有激活都是 `(T, ...)`；而 `npu_hc_post` 在 torch 侧只放行 `(b, s, ...)`：`x` 必须 3 维、`residual` 必须 4 维、`post` 3 维、`comb` 4 维（[torch\_binding.cpp:L1493-L1517](../../../../csrc/torch_binding.cpp#L1493-L1517)）。于是把 `T` 当作 `s`、补一个长度 1 的 `b` 送进去，算完再把这一维 squeeze 掉：
 
@@ -1295,146 +1497,199 @@ def hc_post(self, x, residual, post, comb):
 - `unsqueeze(0)` 与 `squeeze(0)` 都是 **view**，只改元数据、不动内存，`(1, T, 7168)` 和 `(T, 7168)` 指向同一块 GM，所以这圈转换可以放心放在每层每步的热路径上。之所以插在第 0 维，是因为 torch 封装把前两维固定成 `(b, s)`：`T` 顺位落到 `s` 上，新的 `b` 只能加在它前面。
 - 对照 `hc_pre`：它的封装同时接受 3 维和 4 维 `x`（[torch\_binding.cpp:L1592](../../../../csrc/torch_binding.cpp#L1592)），`(T, 4, 7168)` 直接传即可，所以那边没有这圈转换。换句话说，要补的不是数据，是 `hc_post` 在 torch 侧的入口约束。
 
-公式（$c$ 为目标流，$j$ 为源流）：
+##### 4.3.1.4 分工与核间切分
+
+纯 Vector 算子，没有 attr，`hc` 直接从 `residual` 的形状里读（V4 为 4）。A2/A3 只有一套 kernel（TilingKey 0）；950 按 dtype 分两套（fp32 → 0、bf16 → 1），`dOnceDealing` 也从 2048 提到 4096。
+
+切分只有两层：
+
+| 层级 | 规则 | T = 2048、48 AIV 时 |
+| --- | --- | --- |
+| token 切核 | `usedCoreNum = min(bs, AIV 核数)`；`batchOneCore = ceil(bs / usedCoreNum)`；`frontCore = bs − (batchOneCore−1) × usedCoreNum`，前 `frontCore` 核各 `batchOneCore` 个 token，其余各少 1 个 | `usedCore = 48`、`batchOneCore = 43`、`frontCore = 32` → 32 核 × 43 + 16 核 × 42 |
+| 核内切 D | 单个 token 的 `D = 7168` 按 `dOnceDealing = 2048` 分块：3 块 + 1024 尾块 | 每 token 4 趟 dLoop（末趟 `dLastDealing = 1024`） |
+
+![hc_post 核间切分：token 按行切给 48 个 AIV，核内再按 2048 切 D](images/hc_post_core_split.svg)
+
+核与核之间没有数据交换——每个 token 独立算完自己的 4 条输出流，不需要像 `hc_pre` 那样跨核求部分和。
+
+#### 4.3.2 核内执行
+
+**一个 token 走六步。** 每个 D 块都重复 ③–⑥，post / comb 只在 token 开头搬一次：
+
+| # | 做什么 | 关键点 |
+| --- | --- | --- |
+| 1 | 搬 `post (4)` | 每 token 一次 |
+| 2 | `post` → Brcb 成 4 路 | 每路给一条输出流当缩放系数 |
+| 3 | 搬 `comb (4×4)`、补到 `4×8`、cast fp32 | 行 `i` 即源流 `i` 的 4 个权重 |
+| 4 | 搬 `x` 的当前 D 块、cast fp32 | `out_c = post_c · u` 打底 |
+| 5 | `for i = 0…3`：搬 `residual(i)` → cast → Brcb `comb` 第 `i` 行 → `Mul` → `Add` | 4 条源流依次加权累加 |
+| 6 | cast bf16、`CopyOut` | 每块 4 × 2048 |
 
 $$
-x'_{c} = \sum_{j=1}^{4} \mathrm{comb}_{j,c}\,\mathrm{residual}_{j} + \mathrm{post}_{c}\, u .
+x'_{c}\big|_{\text{block}} = \mathrm{post}_{c}\, u_{\text{block}} + \sum_{i=0}^{3} \mathrm{comb}_{i,c}\,\mathrm{residual}_{i}\big|_{\text{block}} .
 $$
 
-其中 $u$ 是子层输出（代码里的 `x`）：`residual` $(T, 4, 7168)$ bf16、$u$ $(T, 7168)$ bf16、`post` $(T, 4)$ fp32、`comb` $(T, 4, 4)$ fp32，输出 $(T, 4, 7168)$ bf16。任取一条输出流 $c$ 都成立——每条输出流都是「4 条残差的加权和 + 1 份子层输出」：
+![一个 token 的计算：post·u 打底，4 条 residual 按 comb 的行逐条加权累加](images/hc_post_compute.svg)
 
-```mermaid
-flowchart LR
-    R0["residual₀"] -->|"comb[0,c]"| S(("Σ"))
-    R1["residual₁"] -->|"comb[1,c]"| S
-    R2["residual₂"] -->|"comb[2,c]"| S
-    R3["residual₃"] -->|"comb[3,c]"| S
-    U["u"] -->|"post[c]"| S
-    S --> O["x′_c"]
-    linkStyle 0,1,2,3 stroke:#8a6fb0,stroke-width:1.5px;
-    linkStyle 4 stroke:#c98a3a,stroke-width:2px;
-    classDef stream fill:#eef1f5,stroke:#8b98ab,stroke-width:2px,color:#243040;
-    classDef post fill:#fff4e5,stroke:#c98a3a,stroke-width:2px,color:#4a3110;
-    classDef mix fill:#fdecec,stroke:#c46a6a,stroke-width:2px,color:#4a1d1d;
-    classDef io fill:#eaf4ea,stroke:#5c8a63,stroke-width:2px,color:#1d3524;
-    class R0,R1,R2,R3 stream;
-    class U post;
-    class S mix;
-    class O io;
+该步骤调用链如下：
+
+```text
+HcPostDSplit::Process()                     hc_post_d_split.h
+├─ 读核偏移 → 本核 token 区间             blk × batchOneCore
+└─ for token:
+   ├─ 搬 post(4) → Brcb 成 4 路
+   ├─ 搬 comb(4×4) → 补 4×8 → cast fp32
+   └─ for dLoop（3 块 + 1024 尾块）:
+      ├─ 搬 x(2048) → cast fp32
+      ├─ out = post · x
+      ├─ for i = 0…3:
+      │   ├─ 搬 residual(i)（4×2048）→ cast fp32
+      │   ├─ Brcb(comb 第 i 行) → 4 路权重
+      │   └─ Mul → Add 累加进 out
+      └─ cast bf16 → CopyOut（4 × curD）
 ```
 
-五个加数、一个结果：$c$ 取 0…3 就是完整的 4 条输出流。
+**UB 与流水。** 4 个队列各 2 槽，5 块暂存按 `dOnceDealing = 2048` 开：
 
-三个特例，用来确认 `comb` 的语义没写反：
+| 缓冲 | 规格 | 用途 |
+| --- | --- | --- |
+| `inputQue` | 2 × `4×2048` bf16 = 32 KB | `x` / `residual` 搬入，双槽重叠 |
+| `outQue` | 2 × `4×2048` bf16 = 32 KB | `y` 写出，双槽重叠 |
+| `postQue` / `combQue` | 32 B / 256 B | 每 token 一次的小参数 |
+| `inputCastBuf` / `outCastBuf` / `tempSumBuf` | 各 `4×2048` fp32 = 32 KB | cast 中转、累加结果、单条源流乘积 |
+| `postBrcb` / `combBrcb` | 各 256 B | 广播后的权重 |
 
-- $\mathrm{comb} = I$、$\mathrm{post}_c = 1$：4 条彼此独立的残差；
-- $\mathrm{comb} = I$、$\mathrm{post}_c = 0$：子层被完全旁路，只剩原样传下去的 4 条流；
-- $\mathrm{comb} = J/4$（全 $1/4$）：退化成共享池，4 条流被打散成同一个平均。
+合计约 161 KB（191.75 KB 可用）。cast 与 `tempSum` 是单块暂存，流水重叠靠 `inputQue` / `outQue` 的双槽：搬下一块的同时算当前块、写回上一块。
 
-Sinkhorn 保证 `comb` 落在中间地带——既能重组，又不会把信息抹平。
+![hc_post 的 UB 与流水：4 个队列各 2 槽 + 5 块暂存](images/hc_post_ub.svg)
 
-**实现上它比 `hc_pre` 轻得多**：纯 Vector 算子，没有 attr（`hc_mult` 直接从 `residual` 的形状里读，固定为 4）。A2/A3 只有一套 kernel（[hc\_post\_d\_split.h](../../../../csrc/moe/hc_post/op_kernel/hc_post_d_split.h)，TilingKey 0）：按 token 切核，核数取 `min(bs, AIV 核数)`，每个核负责一段连续 token；单个 token 内再把 $D = 7168$ 按 2048 分块循环（3 块 + 1024 尾块）。
+**代价。** 全程 fp32：`x` 乘 `post` 得到 4 条输出流的初值，再对每条源流 $i$ 把 `comb` 第 $i$ 行广播成 4 路权重、乘上第 $i$ 条 `residual` 累加，最后一次性转回 bf16 写出。每条输出流 5 条乘加，一个 token 约 $5 \times 4 \times 7168 \approx 1.4 \times 10^5$ 次乘加，是 `hc_pre`（$24 \times 28672 \approx 6.9 \times 10^5$）的两成——`hc_pre` 是 24 列投影 + Gram，`hc_post` 只是 20 路加权和。
 
-计算全程 fp32：`x` 乘 `post` 得到 4 条输出流的初值，再对每条源流 $i$ 把 `comb` 第 $i$ 行广播成 4 路权重、乘上第 $i$ 条 `residual` 累加，最后一次性转回 bf16 写出。每条输出流 5 条乘加，于是一个 token 约 $5 \times 4 \times 7168 \approx 1.4 \times 10^5$ 次乘加，是 `hc_pre`（$24 \times 28672 \approx 6.9 \times 10^5$）的两成。这份 kernel 用模板同时覆盖 9 种 dtype 组合。
+这份 kernel 用模板同时覆盖 9 种 dtype 组合（`T1` 输入/输出、`T2` post/comb 各自可为 fp16 / bf16 / fp32），A2/A3 一套代码通吃。
 
 ### 4.4 hc\_head
 
-61 层跑完得到的是 `(T, 4, 7168)`，而 `lm_head` 只认 `(T, 7168)`，所以要一次「不带 Sinkhorn 的简化版 `hc_pre`」（[model.py:L949-L956](../model.py#L949-L956)）：
+61 层跑完是 `(T, 4, 7168)`，而 `lm_head` 只认 `(T, 7168)`，所以要一次「不带 Sinkhorn 的简化版 `hc_pre`」——纯 PyTorch，五行（[model.py:L949-L956](../model.py#L949-L956)）：
 
 ```python
 def hc_head(self, x, hc_fn, hc_scale, hc_base):
     shape, dtype = x.size(), x.dtype
-    x = x.flatten(1).float()                                  # (T, 28672)
-    x_norm = self.hc_norm(x)                                  # RMSNorm(28672)，has_weight=False
+    x = x.flatten(1).float()                                  # (T, 28672) fp32
+    x_norm = self.hc_norm(x)                                  # RMSNorm(28672)，无权重
     mixes = torch.nn.functional.linear(x_norm, hc_fn)         # (T, 4)
     pre = torch.sigmoid(mixes * hc_scale + hc_base) + self.hc_eps
     y = torch.sum(pre.unsqueeze(-1) * x.view(shape), dim=1)   # (T, 7168)
     return y.to(dtype)
 ```
 
-它与层内 `hc_pre` 的差异：
+**五步对应层内的什么**
 
-| 项    | 层内 `hc_pre`                      | `hc_head`                    |
-| ---- | -------------------------------- | ---------------------------- |
-| 归一化  | 只算逆 RMS 标量$r$，折进门控（不物化归一化后的 $x$） | 物化 `x_norm = RMSNorm(x)` 再投影 |
-| 输出   | 1 条流 +`post` + `comb`            | 只有 1 条流                      |
-| 门控列数 | 24（4 + 4 + 16）                   | 4（只有读取门）                     |
-| 实现   | Ascend C 算子                      | 几行 PyTorch                   |
+| 步 | 代码 | 说明 |
+| --- | --- | --- |
+| 1 拉平 | `flatten(1).float()` | 4 条流首尾相接成 `(T, 28672)`，并升到 fp32 |
+| 2 归一 | `hc_norm(x)` | `RMSNorm(28672, has_weight=False)`，**物化** `x_norm` |
+| 3 投影 | `linear(x_norm, hc_fn)` | `hc_fn (4, 28672)` fp32 → `mixes (T, 4)` |
+| 4 门控 | `sigmoid(mixes·s + b) + ε` | `s` 是 `(1,)` 标量、`b` 是 `(4,)`，与层内的 `s0/b0` 同形 |
+| 5 坍缩 | `Σ pre_j · x_j` | 用的是**未归一化**的 fp32 `x`，最后转回 bf16 |
 
-四处差异指向同一个理由：出口只需要「读」，不需要「写回」，所以既没有 `post` / `comb`，也不必为省一次归一化去写 kernel——这里的 $4 \times 28672$ 矩阵乘整个前向只发生一次，走 PyTorch 足够。
+第 5 步用未归一化的 `x`、归一化只走门控支路——这和层内「`r` 折进门控、不物化 `x_norm`」是同一个代数技巧，只是这里顺手用 `RMSNorm` 物化了一次。
 
-为什么不直接对 4 条流求平均？因为训练中 4 条流会分化成不同的「语义副本」，求平均等于强行认为它们等权；让模型自己学 4 个读取权重（`hc_head_fn`，`(4, 28672)` fp32）更合理。另注意 `hc_head` 的 `hc_scale` 是**一个标量**（形状 `(1,)`），不是层内的 3 个——它只有一套门控。
+**与层内 `hc_pre` 的差异**
+
+| 项 | 层内 `hc_pre` | `hc_head` |
+| --- | --- | --- |
+| 归一化 | 只算标量 `r`，折进门控 | 物化 `x_norm = RMSNorm(x)` 再投影 |
+| 门控列数 | 24（`pre` 4 + `post` 4 + `comb` 16） | 4（只有读取门） |
+| 输出 | 1 条流 + `post` + `comb` | 只有 1 条流 `y` |
+| 实现 | Ascend C 算子（Part 1 + Part 2） | 五行 PyTorch |
+
+差异只有一个理由：出口只需要「读」、不需要「写回」，所以没有 `post` / `comb`；而这次 `4 × 28672` 的投影整个前向只发生一次，走 PyTorch 比写 kernel 划算。
+
+**参数与衔接**
+
+- `hc_head_fn (4, 28672)` fp32 ≈ 448 KB，`hc_head_base (4,)` 16 B，`hc_head_scale (1,)` 4 B，合计约 0.44 MB——只有层内 `hc_fn` 的 1/61。
+- 注意 `hc_scale` 形状是 `(1,)`，一个标量；层内是 3 个（`s0/s1/s2`）。
+- `hc_head` 之后还有一次 `self.norm`（`RMSNorm(7168)`，**带权重**）才进 `lm_head`（[model.py:L1043-L1045](../model.py#L1043-L1045)）；它和 `hc_norm`（28672、无权重、只服务门控支路）是两回事。
+- 同一份 `hc_head_fn/base/scale` 也被 MTP / DSpark 的 draft 层复用，训练与推理共享这组出口权重。
+
 
 ### 4.5 开销
 
-一笔一笔算：**参数怎么多出来 → 计算怎么多出来 → 激活怎么变 → 再和残差连接、HC 摆一起比**。
+结论先给：相对残差连接，mHC 只多两笔——**84 M fp32 参数 + 4 倍残差流激活**；计算增量约 $10^8$ 次乘加/token，是子层矩阵乘的零头；**KV Cache 一点没变**。下面逐笔算。
 
-**(1) 参数：24 个门控数 × 28672 维**
+**(1) 权重参数：只有门控投影这一种**
 
-多流本身不产生参数——把 1 条流复制成 4 条，只是激活多了 4 份。参数全部来自「怎么把 4 条流压成 1 条、怎么再写回去」，也就是那三组逐 token 的门控：
+多流本身不产生参数（只是把 1 条流复制成 4 条），参数全部来自「怎么压成 1 条、怎么写回 4 条」。每个 Attention / FFN 子层各带一套：
 
-| 步骤           | 算式                                      | 结果                          |
-| ------------ | --------------------------------------- | --------------------------- |
-| 一组门控要几个数     | `pre` 4 + `post` 4 + `comb` 4×4         | 24                          |
-| 这 24 个数怎么来   | 由该 token 的 4 条流（4 × 7168 = 28672 维）线性投影 | 24 × 28672 = 688,128        |
-| 每层几套         | Attention、FFN 各一套                       | 2 × 688,128 = 1,376,256     |
-| 再加偏置与温度      | 两套各 24 个 `base`、3 个 `scale`             | +2 × 27 = 54                |
-| 单层合计         |                                         | 1,376,310                   |
-| 61 层         |                                         | 83,954,910                  |
-| 出口 `hc_head` | 只留读取门，4 行投影                             | 4 × 28672 + 4 + 1 = 114,693 |
-| 合计           |                                         | 84,069,603 ≈ 84.07 M        |
-| fp32 常驻显存    | × 4 B                                   | ≈ 336.3 MB                  |
+| 参数 | 形状 | 个数 | 含义 |
+| --- | --- | --- | --- |
+| `hc_fn` | `(24, 28672)` fp32 | 688,128 | 投影矩阵，24 行 = `pre` 4 + `post` 4 + `comb` 16 |
+| `hc_base` | `(24,)` fp32 | 24 | 每个门控一个偏置 |
+| `hc_scale` | `(3,)` fp32 | 3 | `pre` / `post` / `comb` 各一个温度 |
+| 出口 `hc_head_fn` | `(4, 28672)` fp32 | 114,688 | 只留读取门 |
+| 出口 `hc_head_base` / `hc_head_scale` | `(4,)` / `(1,)` fp32 | 4 + 1 | 同层内，但只有 1 套 |
 
-这些权重在 checkpoint 里就是 fp32，算子也只接受 fp32（[hc\_pre\_def.cpp](../../../../csrc/moe/hc_pre/op_host/hc_pre_def.cpp)），不随 W4A8 量化，也不做张量并行切分——每张卡完整存一份。
+总数：
 
-**(2) 计算：投影占八成**
+$$
+\underbrace{61 \times 2 \times (688{,}128 + 24 + 3)}_{\text{层内 61 层 × 2 套}} + \underbrace{114{,}688 + 4 + 1}_{\text{出口 } hc\_head} = 83{,}954{,}910 + 114{,}693 = 84{,}069{,}603 \approx 84.07\ \text{M}
+$$
 
-| 来源             | 每 token 每层                                  | 61 层累计                     |
-| -------------- | ------------------------------------------- | -------------------------- |
-| 门控投影           | $2 \times 24 \times 28672 = 1,376,256$      | $\approx 8.4 \times 10^7$  |
-| `y` 的加权求和      | $2 \times 4 \times 7168 = 57,344$           | $\approx 3.5 \times 10^6$  |
-| `hc_post` 写回   | $2 \times 5 \times 4 \times 7168 = 286,720$ | $\approx 1.75 \times 10^7$ |
-| Sinkhorn 与门控激活 | 每层约$10^3$ 次标量运算                             | 可忽略                        |
-| 合计             | $\approx 1.72 \times 10^6$                  | $\approx 1.05 \times 10^8$ |
+按 fp32 常驻即 $84.07\text{ M} \times 4\ \text{B} \approx 336$ MB。
 
-投影占大头，是因为它每层要把 28672 维的输入读两遍；而 Sinkhorn 只在 $4 \times 4$ 的矩阵上转 20 轮，两者差三个数量级。
+这批权重有三个特点：
 
-顺带一个巧合：投影的 $8.4 \times 10^7$ 次乘加正好等于门控参数个数——每个权重每个 token 只用一次，「参数量」与「每 token 投影乘加数」是同一个数。
+- **只存 fp32**：checkpoint 里就是 fp32，`hc_pre` / `hc_post` 算子也只接受 fp32（[hc\_pre\_def.cpp](../../../../csrc/moe/hc_pre/op_host/hc_pre_def.cpp)）。
+- **不参与量化**：W4A8 只作用在子层的线性层上，这 84 M 参数仍是 fp32，所以显存按 4 B/参数算。
+- **不按张量并行切分**：每个 rank 都要完整保存一份，336 MB 是**每卡**的开销，不随 TP 度数摊薄。
+
+**(2) 计算：投影占九成**
+
+| 计算项 | 每 token 每层（乘加次数） | 说明 |
+| --- | --- | --- |
+| 门控投影 | $2 \times 24 \times 28672 = 1{,}376{,}256$ | Attention / FFN 各投影 24 个 logits |
+| `y` 加权 | $4 \times 7168 = 28{,}672$ | `pre` 4 路 × 7168 维 |
+| `hc_post` 写回 | $4 \times 5 \times 7168 = 143{,}360$ | 4 条输出流 × (4 条残差 + 1 份 `u`) |
+| Sinkhorn / 门控激活 | ≈ $10^3$ | $4 \times 4$ 矩阵转 20 轮，可忽略 |
+| 合计 | ≈ $1.55 \times 10^6$ | |
+
+按 61 层累计：
+
+$$
+61 \times 1{,}548{,}288 \approx 9.44 \times 10^7 \ \text{次乘加} \approx 1.9 \times 10^8\ \text{FLOPs}
+$$
+
+投影占 $1{,}376{,}256 / 1{,}548{,}288 \approx 89\%$——每层要把 28672 维输入读两遍；Sinkhorn 只在 $4 \times 4$ 矩阵上转，差三个数量级。一个巧合：投影累计 $8.4 \times 10^7$ 次乘加，正好等于门控参数个数——每个权重每 token 只用一次。
 
 **(3) 激活：4 条流，外加一次 clone**
 
-残差主干从 $(T, 7168)$ 变成 $(T, 4, 7168)$，bf16 下每 token 从 14.3 KB 涨到 57.3 KB，正好 4 倍；层间搬运、算子读写也都按 4 倍走。每层还要 `clone` 一份压缩前的 4 条流给 `hc_post`——克隆那一瞬间同一份数据存在两份（瞬时 8 条流），旧副本释放后稳态仍是 4 条。
+| 项 | 形状 | 每 token（bf16） |
+| --- | --- | --- |
+| 残差流（稳态） | `(4, 7168)` | 57,344 B（单流 14,336 B 的 4 倍） |
+| clone 瞬时峰值 | `8 × 7168` | 114,688 B |
 
-**(4) 对比：钱花在哪，省在哪**
+$$
+4 \times 7168 \times 2\ \text{B} = 57{,}344\ \text{B}
+$$
 
-| 维度                | 残差连接         | HC                            | mHC                   |
-| ----------------- | ------------ | ----------------------------- | --------------------- |
-| 残差流               | 1 条          | 4 条                           | 4 条                   |
-| 门控参数              | 0            | 84.07 M                       | 84.07 M               |
-| 参数显存（fp32）        | 0            | 336 MB                        | 336 MB                |
-| 每层额外计算            | 1 次 7168 维加法 | $2 \times 24 \times 28672$ 投影 | 同 HC，另加 Sinkhorn 20 轮 |
-| 每 token 残差流（bf16） | 14.3 KB      | 57.3 KB                       | 57.3 KB               |
-| 子层看到的流            | 1 条          | 1 条                           | 1 条                   |
-| KV Cache          | 单流           | 单流                            | 单流                    |
-| 跨层增益              | 恒为 1         | 不受控                           | $\le 1$               |
+层间搬运与算子读写按同一比例变 4 倍。每层还要 `clone` 一份压缩前的 4 条流给 `hc_post`——克隆瞬间存在两份（瞬时 8 条），旧副本释放后稳态仍是 4 条。
 
-**相对残差连接**，mHC 实打实多出来的只有两笔——84 M 参数、4 倍残差流激活；计算多出约 $1.05 \times 10^8$ 次乘加/token，相对子层动辄数亿次的矩阵乘只是零头。
+**(4) 横向对比**
 
-**KV Cache 一点没变**：`hc_pre` 在进 Attention 之前就把 4 条流压回了 1 条，KV 里仍是单流的 `K/V`。这正是它相对「把模型宽度直接扩 4 倍」的便宜之处——后者 Attention / FFN 的主要矩阵乘要涨约 16 倍、KV 也涨 4 倍；mHC 用 84 M 参数 + 4 倍激活就换到了多流容量，长上下文下省下的是最贵的显存。
+| 维度 | 残差连接 | HC | mHC |
+| --- | --- | --- | --- |
+| 残差流条数 | 1 | 4 | 4 |
+| 每 token 残差流（bf16） | 14.3 KB | 57.3 KB | 57.3 KB |
+| 门控参数 / 显存 | 0 | 84.07 M / 336 MB | 84.07 M / 336 MB |
+| 每层额外计算 | 1 次 7168 维加法 | $2 \times 24 \times 28672$ 投影 | 同 HC，另加 Sinkhorn 20 轮 |
+| 子层输入 / KV Cache | 1 条 / 单流 | 1 条 / 单流 | 1 条 / 单流 |
+| 跨层增益 | 恒为 1 | 不受控 | $\le 1$ |
 
-**相对 HC**，mHC 的参数形状一模一样，只多了 20 轮 Sinkhorn——稳定性是「算」出来的，不是「存」出来的。
+- **相对残差连接**：代价就是 84 M 参数 + 4 倍激活；若改成把宽度直接扩 4 倍，Attention/FFN 主矩阵乘要涨约 16 倍、KV 涨 4 倍——省下的正是最贵的显存。
+- **相对 HC**：参数形状完全相同，只多 20 轮 Sinkhorn——稳定性靠「算」，不靠「存」。
+- **KV Cache 不变**：`hc_pre` 在进 Attention 之前就把 4 条流压回 1 条。
 
-最后补一个工程上的边角：投机解码（MTP / DSpark / DFlash）需要「进 `hc_head` 之前」的多流残差，所以主模型专门留了一块缓冲（[model.py:L931-L944](../model.py#L931-L944)，写入在 [model.py:L1039-L1041](../model.py#L1039-L1041)）：
-
-```python
-self._mtp_hidden_buffer = torch.empty(
-    (max_num_batched_tokens, hc_dim), dtype=..., device=...
-)   # hc_dim = 4 × 7168 = 28672
-```
-
-这块缓冲只在开启投机解码时分配（`speculative_config` 非空且走 Eagle / draft model），否则不占显存。
-
-至此工程部分收口：`hc_pre` 一次投影出三套门控并压流，`hc_post` 一次乘加写回 4 条流，`hc_head` 一次加权收口；代价是 84 M fp32 参数与 4 倍激活，换来的是子层计算不变、KV Cache 不变。
+三个算子各管一段：`hc_pre` 投影出三套门控并压流，`hc_post` 加权重写 4 条流，`hc_head` 收口成 1 条；总代价 84 M fp32 参数 + 4 倍激活，换来子层计算与 KV Cache 都不变。
 
 ***
 
