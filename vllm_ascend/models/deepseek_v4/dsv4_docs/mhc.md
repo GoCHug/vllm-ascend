@@ -1021,13 +1021,9 @@ L0C（硬件 128 KB，本 kernel 只申请 64 KB 作累加区）
 
 #### 4.2.3 Part 2
 
-Part 2 全部跑在 48 个 AIV 上（AIC 直接返回），不再有 Part 1 的 M/K 网格；输入是 ws2/ws3 与 x，输出 `pre / post / comb / y` 四个结果，都按 token 行切；`r` 是核内中间量，不落 GM。
+Part 2 跑在 48 个 AIV 上，按 token 行切：输入是 ws3 的 `Σx²` 部分和、ws2 的 24 列 mixes 部分和、bf16 `x`；`r` 是核内中间量（两组各算一遍），输出 `pre / post / comb / y` 四个结果落 GM。
 
-**Part 1 留下三块原料：ws3 的 `Σx²` 部分和、ws2 的 24 列 mixes 部分和、以及原封不动的 bf16 `x`；Part 2 把它们变成四个输出。**
-
-![Part 2 两组 AIV 分工（MPMD）：37 个算 pre / post / y，11 个算 comb；r 与 mixes 切片都是每核自算的核内中间量，不落 GM](images/hc_pre_part2_overview.svg)
-
-**总体分工。** 37 个 AIV 算 `pre / post / y`、11 个算 `comb`（行数见 4.2.1.4，批大小见下文）；两组都覆盖全部 token，`r` 与 mixes 切片都是每核自算、不写 GM，所以两组完全独立，`schedule mode = 1` 各跑各的。
+Part 2 一共算五个量：
 
 | 计算 | 公式 | 输入（切前） | 中间 | 输出（切后） |
 | --- | --- | --- | --- | --- |
@@ -1037,43 +1033,53 @@ Part 2 全部跑在 48 个 AIV 上（AIC 直接返回），不再有 Part 1 的 
 | `comb` | $\mathrm{Sinkhorn}(\mathrm{softmax}(m r s_2 + b_2))$ | ws2 `[3][2048][128]` | 本核取 8–23 列跨段求和 → `(rows, 16)` | `(2048, 4, 4)`，64 行一块 `(64, 16)` |
 | `y` | $\sum_j \mathrm{pre}_j x_j$ | x `(2048, 4, 7168)` + pre `(2048, 4)` | `(rows, 3584)` 一块 | `(2048, 7168)`，逐批 rows × 3584 |
 
-`m` 是局部切片里对应的列：`pre` 用 0–3，`post` 用 4–7，`comb` 用 8–23。`r` 里的 `k` 是 `hc_mult × d = 28672`（4 条流一起算一个均值）。
+符号约定（后面反复用）如下：
 
-**入口。** `HcPreMembaseKSplitCorePart2<T,false>::Process()` 按 `blockIdx` 分流：
+| 符号 | 取值 | 用在哪 |
+| --- | --- | --- |
+| `s0` / `s1` / `s2` | `hc_scale[0]` / `[1]` / `[2]`，三个标量 | `pre` / `post` / `comb` 的缩放系数 |
+| `b0` | `hc_base[0:4]`（4 个） | `pre` 的偏置 |
+| `b1` | `hc_base[4:8]`（4 个） | `post` 的偏置 |
+| `b2` | `hc_base[8:24]`（16 个） | `comb` 的偏置 |
+| `m` | ws2 里该 token 的对应列：`pre` 取 0–3、`post` 取 4–7、`comb` 取 8–23 | 24 列 mixes 部分和按用途分三段 |
+| `k` | `hc_mult × d = 4 × 7168 = 28672` | `r` 的分母：一个 token 在 4 条流上的元素总数 |
+
+即 `pre`、`post`、`comb` 各用 `hc_base` 的一段（4 / 4 / 16），也各取 mixes 的一段（4 / 4 / 16），三段正好拼满 24 列。
+
+**入口与分工。** `HcPreMembaseKSplitCorePart2<T,false>::Process()` 按 `blockIdx` 分流，`schedule mode = 1`（MPMD）：37 个 AIV 走 `ProcessPrePost` 算 `pre / post / y`，11 个走 `ProcessSinkhorn` 算 `comb`；两组都覆盖全部 token、彼此独立。
+
+![Part 2 两组 AIV 分工（MPMD）：37 个算 pre / post / y，11 个算 comb；r 与 mixes 切片都是每核自算的核内中间量，不落 GM](images/hc_pre_part2_overview.svg)
 
 ```text
 Process()
-├─ blockIdx < prePostCoreNum → ProcessPrePost()          // L747
-│    └─ 逐 rowTile:
-│         ├─ CalcRsqrt → r
+├─ if blockIdx < prePostCoreNum → ProcessPrePost()          // L747
+│    └─ 逐 rowTile（prePostRowLoopOf…）:
 │         └─ ProcessPrePostBatch                        // L674
-│              ├─ ProcessPre  → pre
-│              ├─ ProcessY    → y
-│              └─ ProcessPost → post
+│              ├─ CalcRsqrt            → r               // L678
+│              ├─ CopyIn mixes01 + ReduceSumARAPerf
+│              ├─ ProcessPre           → pre
+│              ├─ 逐行 × dLoop: ProcessY → y
+│              └─ ProcessPost          → post
 └─ else → ProcessSinkhorn()                              // L803
-     └─ 逐 rowTile:
-          ├─ CalcRsqrt → r
+     └─ 逐 rowTile（sinkhornRowLoopOf…）:
           └─ ProcessSinkhornBatch                        // L774
+               ├─ CalcRsqrt           → r                // L778
                ├─ GatherCompactToElementMajor
                ├─ ProcessCompactSinkhorn → comb
                └─ GatherElementMajorToCompact
 ```
 
-**符号约定**（后面反复用）：`s0/s1/s2` = `hc_scale[0..2]` 三个标量；`b0/b1/b2` = `hc_base` 的 `[0:4]` / `[4:8]` / `[8:24]` 段；`m` = mixes 的对应列（4 / 4 / 16）。
+##### 4.2.3.1 A. pre / post / y 组（37 个 AIV）
 
-**r：每核自算，不跨组传递。** 两组共用的是算法（`CalcRsqrt`），不是数值：每个核分到行后，都从 ws3 的三段部分和里自己算出 `r`，只留在本核 UB。
+**每批先算 `r`。** 一批行进来，`ProcessPrePostBatch` 第一件事就是 `CalcRsqrt`（L678），从 ws3 的三段部分和里算出本批的 `r`，只留在 UB：
 
-1. **跨 3 段相加**（`CalcRsqrt` L409）：`CopyIn` 用一次 `DataCopyPad` 把 3 段搬进 UB——`nBurst = stage1UsedCoreNum = 3`，每段 `rows × 16` 个 fp32，段间按 `CeilAlign(bs,16)×16 − rows×16` 跳；落到 UB 是 `[3][rows][16]`。随后 `ReduceSumARAPerf(dim0=1, dim1=3, dim2=rows×16)`（[hc_pre_base.h#L510](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L510)）先把 K0 那层 `DataCopy` 成累加初值，再对 K1、K2 逐层 `Add`，每层加完插 `PipeBarrier` 防读改写竞争。
-2. **取对角**（L420）：`GatherMaskByDiagonal`（[hc_pre_base.h#L90](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L90)）用 `SetGatherMaskPattern` 预生成的循环对角 mask，`diagonalOffset = globalRowOffset % 16` 选相位，一次 `GatherMask` 把 `[rows][16]` 每行的对角挑出来 → 每 token 自己的 `Σx²`，覆盖 **28672** 个元素（4 条流 × 7168），不是 7168 个，也不是把 16 个数相加。
-3. **归一化**（L422-L430）：`coeff = 1.0f / k`（`k` = 28672，由 tiling 传入）→ `Muls` → `Adds(normEps)`（1e-6）→ `Sqrt` → `Div(1, ·)`，每步之间 `PipeBarrier`，得到 `r (rows,)` 留在 UB。
+1. **跨 3 段相加**：`CopyIn` 用一次 `DataCopyPad` 把 3 段搬进 UB——`nBurst = stage1UsedCoreNum = 3`，每段 `rows × 16` 个 fp32，段间按 `CeilAlign(bs,16)×16 − rows×16` 跳；随后 `ReduceSumARAPerf(dim0=1, dim1=3, dim2=rows×16)`（[hc_pre_base.h#L510](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L510)）先以 K0 层为初值，再对 K1、K2 逐层 `Add`，每层之后 `PipeBarrier`。
+2. **取对角**：`GatherMaskByDiagonal`（[hc_pre_base.h#L90](file:///c:/Users/89517/Desktop/github/vllm-npu/vllm-ascend/csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L90)）用预生成的对角 mask，`diagonalOffset = globalRowOffset % 16` 选相位，一次 `GatherMask` 把 `[rows][16]` 每行的对角挑出来，得到每 token 的 `Σx²`（覆盖 4 × 7168 = 28672 个元素）。
+3. **归一化**：`× 1/k` → `+ normEps`（1e-6）→ `Sqrt` → `Div(1, ·)`，每步之间 `PipeBarrier`。
 
 即 `r[i] = 1 / √( s_i / 28672 + 1e-6 )`。
 
 ![r 的推导：ws3 三块部分和 → 跨段相加 → 取对角得 Σx² → ÷k、+ε、√、倒数](images/hc_pre_part2_r.svg)
-
-因此 key 0 下同一个 token 的 `r` 会被 A、B 两组各算一遍——这是**重算**，不是复用：换来两组完全独立，不必把 `r` 写回 GM 再跨组同步；`r` 很小，重算比让一组等另一组便宜。key 1 的 `ProcessOriginal` 只算一次。
-
-##### 4.2.3.1 A. pre / post / y 组（37 个 AIV）
 
 **tiling 给到的核内参数**：一批 4 行、D 块 `dFactor = 3584`（`dLoop = 2`）；每核 56 行（尾核 32）见 4.2.1.4。`prePostRowFactor` 是先按 UB 容量试算、再封顶 4（[hc\_pre\_tiling.cpp:L340-L370](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L340-L370)）——UB 的大头是 `y` 的 x/y 双缓冲（约 140 KB，只按 `rowFactor_` 算，不随批大小涨），pre/post 自己的缓冲只按行算；容量还能容下更大的批，最后是被 4 这个上限卡住。56 行 = 14 批，尾核 8 批。
 
@@ -1094,6 +1100,8 @@ ws2 的前 8 列按 K 段搬进 UB（`CopyInWithOuterFor` 一次抓 `curRowFacto
 同一批行、同一块 UB 的第二块平面，用 `s₁` / `b₁`，`ProcessPost`（[hc\_pre\_base.h:L727](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_base.h#L727)）与 `ProcessPre` 只差最后一步是 `× 2` 而不是 `+ ε`。它传 `needBrc = false` 是**依赖**而不是开关——复用上一小节已经广播好的 `r`（同一块 UB），两个调用的顺序不能换。`post` 乘 2 后落在 $(0, 2)$，中心约 1，覆盖削弱到 0、增强到 2 倍。
 
 ##### 4.2.3.2 B. comb 组（11 个 AIV）
+
+`ProcessSinkhornBatch` 也用同一个 `CalcRsqrt` 先算本批的 `r`（算法与图见 4.2.3.1，L778），区别只在行批次更大。
 
 **tiling 给到的核内参数**：一批 64 行；每核 187 行（尾核 178）见 4.2.1.4。`sinkhornRowFactor` 同样由 UB 试算后封顶 64（[hc\_pre\_tiling.cpp:L577-L591](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L577-L591)），187 行 = 3 批。64 行正好一个 repeat（256 B = 64 个 fp32），所以元素主序下每个平面的一次 `Add` / `Div` 就覆盖整批 token，20 轮迭代不会被批开销拖住。
 
