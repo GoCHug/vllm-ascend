@@ -1,0 +1,50 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc.md
+  s_25307f0cb9720d::t_ada83160863cc3 183-186
+  s_25307f0cb9720d::t_92e0f877827bae 181
+  s_25307f0cb9720d::t_5b14a97419f500 173-174
+  s_25307f0cb9720d::t_cebe32b824c014 159-161
+  s_ee4233c8b68da4::t_44971f44a5b3b5 188,190
+  s_25307f0cb9720d::t_d1d65f5deac7a2 216
+  s_25307f0cb9720d::t_4c4691b2a7711c 224,226
+  s_ee4233c8b68da4::t_e6a94a94dac45f 176
+  s_25307f0cb9720d::t_ca9b71ea316c2d 175
+  s_25307f0cb9720d::t_7153ee738fddda 155
+  s_ee4233c8b68da4::t_1c16e8339ac453 171
+  s_25307f0cb9720d::t_cb9b32386fa4f0 179
+  s_ee4233c8b68da4::t_3c0f5d10dcf0e0 212
+  s_25307f0cb9720d::t_5650ab2addb7e4 218-220,222
+  s_ee4233c8b68da4::t_d358a40378e6e1 177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8dd4b4c1c7d7cd1917abc5c7e6246a41e7a9f1e3",
+  "prompts": {},
+  "sessions": {
+    "s_25307f0cb9720d": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-64552e96-52bd-4e54-afd2-f5ecd32d14c6",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    },
+    "s_ee4233c8b68da4": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-c33ebdc8-5b91-4fcf-8f83-203f33a4f967",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  },
+  "trace_turns": {
+    "t_1c16e8339ac453": 26,
+    "t_25b43917fe763e": 24,
+    "t_3c0f5d10dcf0e0": 26,
+    "t_44971f44a5b3b5": 26,
+    "t_5773c25fe8d12a": 24,
+    "t_79ad72fa10e03d": 25,
+    "t_e6a94a94dac45f": 25
+  }
+}
