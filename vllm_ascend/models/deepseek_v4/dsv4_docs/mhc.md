@@ -152,13 +152,13 @@ $$
 
 ### 1.3 局限
 
-残差连接有三条局限，分别卡在**带宽、比例、结构**上：
+残差连接有三条局限，分别卡在**容量、汇入方式、结构**上：
 
 | 局限 | 具体表现 |
 | -- | -- |
-| 容量固定（带宽） | 残差流宽度由隐藏维度决定、不能单独加宽；加深也不扩容，强行加宽又连带放大子层计算。 |
-| 汇入无选择性（比例） | 子层输出与主干固定 $1:1$ 相加，不能按 token 调整比重——想多用子层只能让它输出更大，想绕过子层只能让它输出 0。 |
-| 无法分流重组（结构） | 不同来源的表示只能叠进同一条向量，无法分槽独立保存，更无法在槽间搬运重组。 |
+| 容量固定 | 残差流宽度由隐藏维度决定、不能单独加宽；加深也不扩容，强行加宽又连带放大子层计算。 |
+| 汇入方式固定 | 子层输出与主干固定 $1:1$ 相加，不能按 token 调整比重——想多用子层只能让它输出更大，想绕过子层只能让它输出 0。 |
+| 结构无法分流重组 | 不同来源的表示只能叠进同一条向量，无法分开独立保存，更无法在流间搬运重组。 |
 
 三条其实是同一个根源——**主干只有一条，汇入方式又写死**。下一章 HC 正是冲着这两点去的。
 
@@ -168,25 +168,26 @@ $$
 
 ### 2.1 概述
 
-HC（Hyper-Connections）出自 [HYPER-CONNECTIONS](https://arxiv.org/pdf/2409.19606)。它保留子层、只改残差这块，做两处改动：① 把残差流从 1 条扩成 $n$ 条，补上**带宽**、让表示能**分槽保存**；② 把固定的 $+$ 拆成三组可学习连接，用 `pre`/`post` 调**比例**、用 `comb` 做跨流**重组**。三组连接是：
+HC（Hyper-Connections）出自论文 [HYPER-CONNECTIONS](https://arxiv.org/pdf/2409.19606)。它保留子层、只改残差这块，做两处改动：① 把残差流从 1 条扩成 $n$ 条；② 把固定的 $+$ 拆成三组可学习连接——读取门 `pre`、写入门 `post`、深度混合 `comb`。三组连接是：
 
-| 连接 | 方向 | 作用 |
-| --- | --- | --- |
-| 深度连接 `comb` | $n \to n$ | 流与流之间混合，纵向传递 |
-| 宽度读取 `pre` | $n \to 1$ | 加权压成 1 条，送进子层 |
-| 宽度写入 `post` | $1 \to n$ | 子层输出按权重写回各流 |
+| 连接 | 输入 | 权重 | 输出 | 门控计算 | 输出计算 | 作用 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 宽度读取 `pre` | $x\ (T, n, D)$ | `hc_fn[0:4]`、`hc_base[0:4]`、`hc_scale[0]` | $y\ (T, D)$ | $\mathrm{pre}=\sigma\big(\mathrm{hc\_scale}[0]\cdot r\cdot \mathrm{hc\_fn}[0{:}4]\; x+\mathrm{hc\_base}[0{:}4]\big)+\varepsilon$ | $y=\sum_{j=1}^{n} \mathrm{pre}_j\, x_j$ | 加权压成 1 条，送进子层 |
+| 深度连接 `comb` | $x\ (T, n, D)$ | `hc_fn[8:24]`、`hc_base[8:24]`、`hc_scale[2]` | $x_{\text{comb}}\ (T, n, D)$ | $\mathrm{comb}=\mathrm{Sinkhorn}\big(\mathrm{softmax}(\mathrm{hc\_scale}[2]\cdot r\cdot \mathrm{hc\_fn}[8{:}24]\; x+\mathrm{hc\_base}[8{:}24])\big)$ | `residual_mixed = einsum('b i h, b i j → b j h', residual, comb)`，即 $x_{\text{comb},j}=\sum_{i=1}^{n} \mathrm{comb}_{i,j}\, x_{l,i}$ | 流与流之间混合，纵向传递 |
+| 宽度写入 `post` | $u\ (T, D)y经过子层F(y)的输出$ | `hc_fn[4:8]`、`hc_base[4:8]`、`hc_scale[1]` | $x_{g}\ (T, n, D)$ | $\mathrm{post}=\sigma\big(\mathrm{hc\_scale}[1]\cdot r\cdot \mathrm{hc\_fn}[4{:}8]\; x+\mathrm{hc\_base}[4{:}8]\big)+\varepsilon$ | $x_{g,c}=\mathrm{post}_c\, u$ | 子层输出按权重写回各流 |
 
-这里加宽的是**残差流**，不是隐藏维度：子层始终只读 1 条 $D$ 维流，所以 Attention/FFN 的计算基本不变；多出来的只有 $n \times D$ 的激活和每层两组小门控投影。
+上表的三段共享参数来自同一组张量，通式（$n$ 条流、隐藏维 $D$）为：`hc_fn` $(2n + n^{2},\, nD)$、`hc_base` $(2n + n^{2},)$、`hc_scale` $(3,)$；V4 取 $n = 4$、$D = 7168$，即 `hc_fn` $(24, 28672)$、`hc_base` $(24,)$、`hc_scale` $(3,)$。其中 $x$ 已展平为 $(T, nD)$；门控投影的输入不是原始 $x$，而是 $r\, x$，$r=\mathrm{rsqrt}(\overline{x^{2}}+\varepsilon_{\text{norm}})$ 由 kernel 现算（对应 `norm_eps`）——层内没有单独的 norm 模块，`hc_norm`（RMSNorm，无权重）只出现在最后的 `hc_head`。$\mathrm{comb}$ 的 $n^{2}$ 个输出最后 reshape 成 $n \times n$；$\varepsilon$ 取 `hc_eps`（$10^{-6}$），同时充作 Sinkhorn 的防零项，轮数为 `hc_sinkhorn_iters`（20）。
 
-三组连接的值都由当前 token 的多流状态投影得到，逐 token 不同——共享的只是投影权重，不是连接本身。与引言的符号对应：$A_l$ 即读取门 `pre`，$C_l$ 即写入门 `post`，$B_l=\mathrm{comb}^{\top}$。
+其中第 $l$ 层的多流状态 $x_l \in \mathbb{R}^{T \times n \times D}$，第 $j$ 条流为 $x_{l,j} \in \mathbb{R}^{T \times D}$；注意 $n \to 1$ / $1 \to n$ 只描述**作用方向**。三行合起来，一层就是：
 
-### 2.2 原理
+$$
+u = F\Big(\sum_{j=1}^{n} \mathrm{pre}_j\, x_{l,j}\Big), \qquad
+x_{l+1} = \mathrm{comb}^{\top} x_l + \mathrm{post} \odot u .
+$$
 
-本节把一层 HC 拆成四步——读取 → 子层 → 深度混合 → 写入，先把每步写清楚，再看它们如何合起来补上残差的三条局限。
+约定 $\mathrm{comb}_{i,j}$ 是"输入流 $i$ → 输出流 $j$"的权重（按 `[输入流, 输出流]` 存）。深度混合就是 `residual_mixed = einsum('b i h, b i j → b j h', residual, comb)`：**第 $j$ 个输出流的第 $h$ 维 = 所有输入流的第 $h$ 维，分别乘上"该输入流 → 第 $j$ 个输出流"的权重，再相加。** 写成矩阵即作用在流轴上的 $\mathrm{comb}^{\top} x_l$；$\mathrm{post} \odot u$ 表示同一个 $u$ 乘上每条流各自的写入门。
 
-记第 $l$ 层的多流状态为 $x_l \in \mathbb{R}^{T \times n \times D}$，第 $j$ 条流为 $x_j \in \mathbb{R}^{T \times D}$。三组连接都是逐 token 的：$\mathrm{pre}, \mathrm{post} \in \mathbb{R}^{T \times n}$，$\mathrm{comb} \in \mathbb{R}^{T \times n \times n}$。注意 $n \to 1$ / $1 \to n$ 只描述**作用方向**，`pre`、`post` 的张量形状其实都是 $(T, n)$。
-
-一层的数据流：
+一层的完整数据流如下：
 
 ```mermaid
 flowchart LR
@@ -208,26 +209,21 @@ flowchart LR
     class ADD mix;
 ```
 
-按步骤写开：
+两处改动换来的是：加宽的是**残差流**、不是隐藏维度——子层始终只读 1 条 $D$ 维流，Attention/FFN 的计算不变，多出来的只有 $n \times D$ 的激活和每层两组小门控；不同来源的表示因此能分开存放、按需取用。三组门值都由当前 token 的多流状态投影得到、逐 token 不同（共享的只是投影参数），同一层对不同 token 会取不同的读取比例、走不同的流间搬运。与引言对应：$A_l$ = `pre`、$C_l$ = `post`、$B_l$ = $\mathrm{comb}^{\top}$。
 
-| 步骤 | 公式                                               | 形状          |
-| -- | ------------------------------------------------ | ----------- |
-| 读取 | $y = \sum_{j=1}^{n} \mathrm{pre}_j\, x_j$        | $(T, D)$    |
-| 子层 | $u = F(y)$                                       | $(T, D)$    |
-| 深度 | $r_c = \sum_{j=1}^{n} \mathrm{comb}_{j,c}\, x_j$ | $(T, n, D)$ |
-| 写入 | $x_{l+1,c} = r_c + \mathrm{post}_c\, u$          | $(T, n, D)$ |
+### 2.2 原理
 
-把深度与写入合并：
+2.1 讲的是"怎么算"，这一节讲"为什么这么算划算"。对着 1.3 的三条局限，逐条看 HC 用什么换来了什么。
 
-$$
-x_{l+1} = \mathrm{comb}^{\top} x_l + \mathrm{post} \odot u
-$$
+**容量：把载体加宽，而不加宽计算。** 1.3 说主干宽度被隐藏维度锁死——想扩容只有两条路：加深（不扩容，只是堆层）或加宽 $D$（容量涨 $n$ 倍，但子层吃的就是这条流，Attention/FFN 的参数与算力要跟着涨 $n$ 倍）。HC 走第三条路：$D$ 不动，横向复制成 $n$ 条流。子层入口的 `pre` 先把 $n$ 条压回 1 条 $D$ 维，所以子层看到的、算的仍是单流，计算量与 KV Cache 都不变；真正变大的是层间搬运的激活（$n \times D$）。一句话：**买到的是更宽的运输通道，不是更宽的计算**。
 
-约定 $\mathrm{comb}_{j,c}$ 是"源流 $j$ 写入目标流 $c$"的权重，所以作用在流轴上时用 $\mathrm{comb}^{\top}$；$\mathrm{post} \odot u$ 表示同一个 $u$ 乘上每条流各自的写入门。
+**汇入方式：把固定的 $1:1$ 换成逐 token 的门。** 残差里子层增量的系数恒为 1，于是"让子层多出力"只能靠让 $u$ 变大，"让子层少说话"只能靠把 $u$ 压到 0——而把 $u$ 压到 0 会连它的梯度一起掐掉，出力大小与训练信号被绑在同一根旋钮上。HC 把写入拆成 `post`：$u$ 照常算，权重由门给、逐 token 不同。比例与幅度就此解耦——某个 token 想让某条流跳过子层，把 `post` 压到 0 即可，$u$ 的数值和梯度不受影响。读侧是对称的：`pre` 决定这一次子层从哪几条流里各取多少。
 
-> 对照 ResNet 的残差块：$\mathrm{comb} = I$、$\mathrm{post} = \mathbf{1}$ 时，上式精确退化成 $x + F(x)$。**残差连接是 HC 的一个特例。**
+**结构：跨流搬运，反向也多几条路。** 单主干时所有子层的产物只能叠进同一条向量，来源信息在加法里混成一份、事后取不回来；`comb` 是逐 token 的 $n \times n$ 满矩阵，等于允许"把某条流的某部分搬到另一条流"，于是不同来源能分开存放、按需重组。反向也受益：1.2 里直连项的系数是 $I$，只有一条增益恒为 1 的通路；换成 $\mathrm{comb}^{\top}$ 后，每个 token 的梯度可以沿 $n$ 条流分别回传、在层间按 `comb` 混合——不是把一条通路换个矩阵，而是把一条通路扩成一组。代价也随之而来：$\prod_l \mathrm{comb}_l$ 的增益不再被钉在 1，需要约束（见 2.3）。
 
-回到 1.3 的三条局限，它们被逐个补上：**带宽**由 $n$ 条流扩开，表示可分槽保存；**比例**由逐 token 的 `pre`/`post` 调节；**结构**由满矩阵 `comb` 打通——流与流之间能按 token 互相搬运信息，梯度也能走不同的流。
+> 对照 ResNet 的残差块：$\mathrm{comb} = I$、$\mathrm{post} = \mathbf{1}$ 时，2.1 的递推式精确退化成 $x + F(x)$。**残差连接是 HC 的一个特例。**
+
+所以 HC 并没有替换残差，而是把残差**当成 $n = 1$ 的特例包含进来**：`pre`/`post`/`comb` 全部可学习，需要几条独立通路、每个 token 让谁读谁写，交给训练自己决定。这一切的代价与风险见 2.3。
 
 ### 2.3 局限
 
