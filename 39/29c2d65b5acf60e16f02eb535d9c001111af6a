@@ -1,0 +1,66 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/0_mhc.md
+  s_38d4ebe1d897ff::t_0308bd069a17c3 325,327-328
+  s_38d4ebe1d897ff::t_8efe3a794b18a5 193,195,197-199
+  s_38d4ebe1d897ff::t_e782864cb0e358 351-358,360-362,366-370
+  s_38d4ebe1d897ff::t_6351fbcc808f0c 234
+  s_38d4ebe1d897ff::t_d58d8f901de087 220
+  s_38d4ebe1d897ff::t_2718c4da518424 244
+  s_38d4ebe1d897ff::t_4ee1c14f702275 171,173,175,177,179-180,183-186
+  s_38d4ebe1d897ff::t_db8c42e5b980cf 290,294,296-298,302,304,306
+  s_38d4ebe1d897ff::t_539639cb44c33d 201
+  s_38d4ebe1d897ff::t_2818c4030b451f 228
+  s_38d4ebe1d897ff::t_22cde564f21c49 203
+  s_38d4ebe1d897ff::t_97f141d443e7ff 268,270
+  s_38d4ebe1d897ff::t_11a18cb60eba41 239
+  s_38d4ebe1d897ff::t_60329359619b83 286
+  s_38d4ebe1d897ff::t_728ae9eeb289be 181-182
+  s_38d4ebe1d897ff::t_9b57e2349d0bd3 200
+  s_38d4ebe1d897ff::t_08630209499cff 202
+  s_38d4ebe1d897ff::t_d170bc595756b0 204-206
+  s_38d4ebe1d897ff::t_3425443deeb13d 217-219
+  s_38d4ebe1d897ff::t_a20bdcf822efd8 221-223,225-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3929c2d65b5acf60e16f02eb535d9c001111af6a",
+  "prompts": {},
+  "sessions": {
+    "s_38d4ebe1d897ff": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-54b2a975-2c74-4313-99bc-d21a015ee52b",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  },
+  "trace_turns": {
+    "t_02b62b95168890": 3,
+    "t_0308bd069a17c3": 9,
+    "t_0cd6fb314e67fe": 5,
+    "t_11a18cb60eba41": 2,
+    "t_1c0e60d14c1cc3": 5,
+    "t_22cde564f21c49": 2,
+    "t_240c8b7c669fda": 8,
+    "t_2718c4da518424": 2,
+    "t_2818c4030b451f": 2,
+    "t_4aebcfeb027418": 3,
+    "t_4d92a9dc47e81e": 5,
+    "t_4ee1c14f702275": 2,
+    "t_539639cb44c33d": 2,
+    "t_60329359619b83": 2,
+    "t_6351fbcc808f0c": 2,
+    "t_8efe3a794b18a5": 2,
+    "t_97f141d443e7ff": 2,
+    "t_98ae8a0e4a0263": 3,
+    "t_c67aa653929b0e": 2,
+    "t_ce6fa649d9f956": 3,
+    "t_d58d8f901de087": 2,
+    "t_db8c42e5b980cf": 4,
+    "t_e782864cb0e358": 11,
+    "t_ed164488b71326": 3,
+    "t_ee5810ba110ca4": 5,
+    "t_fb38ddb4c17c5a": 3
+  }
+}
