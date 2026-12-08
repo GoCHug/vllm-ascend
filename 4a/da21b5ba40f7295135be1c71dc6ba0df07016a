@@ -1,0 +1,64 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/exemperiment.md
+  s_2e0fa98f512921::t_7be0650b498e35 206
+  s_2e0fa98f512921::t_4cc6e2a7308445 131-187,216-219
+  s_2e0fa98f512921::t_60b4d3be84fa4e 3-12
+  s_2e0fa98f512921::t_d39fc628c7302f 1-2
+  s_2e0fa98f512921::t_f3f78b4a8c6a8a 13-15,128-130
+  s_2e0fa98f512921::t_e5d7107db40a1a 188-190,203-205
+  s_2e0fa98f512921::t_f7c5d962fcc598 207-209,213-215
+  s_2e0fa98f512921::t_801775e77e064c 220-222
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/OpBasicInfo.csv
+  s_3f2f7d4b275d26::t_710c1d09974b60 1-2
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/dump/kernel_data/input_2.bin
+  s_3f2f7d4b275d26::t_61b8c8c5e84538 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/dump/kernel_data/kernel_config.bin
+  s_3f2f7d4b275d26::t_797e3438b5d0fd 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/dump/op_basic_info.txt
+  s_3f2f7d4b275d26::t_11b1262b8c1d68 1-10
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/dump/pc_start_addr.txt
+  s_3f2f7d4b275d26::t_5841ba8d7c0be6 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.cubecore0/core0.cubecore0_code_exe.csv
+  s_3f2f7d4b275d26::t_dd92453c96cfd7 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.cubecore0/core0.cubecore0_instr_exe.csv
+  s_3f2f7d4b275d26::t_2df6d34ad32b8d 1-1591
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.cubecore0/trace.json
+  s_3f2f7d4b275d26::t_e1e73343b4e340 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore0/core0.veccore0_code_exe.csv
+  s_3f2f7d4b275d26::t_d4fabf04f1d301 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore0/core0.veccore0_instr_exe.csv
+  s_3f2f7d4b275d26::t_d503e1c61e0fe2 1-2687
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore0/trace.json
+  s_3f2f7d4b275d26::t_8f961beb1b0749 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore1/core0.veccore1_code_exe.csv
+  s_3f2f7d4b275d26::t_dc3885afca644a 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore1/core0.veccore1_instr_exe.csv
+  s_3f2f7d4b275d26::t_2fc66d5636b783 1-2687
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/core0.veccore1/trace.json
+  s_3f2f7d4b275d26::t_3a3ba58f37b362 1
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/trace.json
+  s_3f2f7d4b275d26::t_095cda4fc16b1b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ada21b5ba40f7295135be1c71dc6ba0df07016a",
+  "prompts": {},
+  "sessions": {
+    "s_2e0fa98f512921": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-aaf75cb0-427a-4f4c-bebf-f799bdd972c6",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    },
+    "s_3f2f7d4b275d26": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-3891af20-e735-43b8-abfa-3d53dce415a1",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
