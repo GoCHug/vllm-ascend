@@ -1,0 +1,29 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/exemperiment.md
+  s_c4fd18a0613e49::t_5f64717272a180 261
+  s_c4fd18a0613e49::t_de23ce74cbe25f 377
+  s_c4fd18a0613e49::t_86ae52907a4079 13
+  s_c4fd18a0613e49::t_82ae424776d849 334-337
+  s_c4fd18a0613e49::t_0f8e9da2573897 255
+  s_c4fd18a0613e49::t_233e4f1e8f34a9 338
+  s_c4fd18a0613e49::t_fba2c64e83b344 19-23
+  s_c4fd18a0613e49::t_796129caf0f1f9 284
+  s_c4fd18a0613e49::t_b4e68bb1f75d04 314
+  s_c4fd18a0613e49::t_1be3898fcbb51b 118
+  s_c4fd18a0613e49::t_b814a196fa176d 331-333
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "705fb72046b7959b079d612635cd77fc705fa4d4",
+  "prompts": {},
+  "sessions": {
+    "s_c4fd18a0613e49": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-29a3d614-cb5a-44d7-840d-e3d7ab1a3f34",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
