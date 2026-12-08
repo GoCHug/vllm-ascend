@@ -1,0 +1,179 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part1_aic_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-102
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_two_mmad_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-348
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_transfer_summary.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-169
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_tiling_cube.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-345
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_datapath.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-100
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/build.sh
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-21
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_sync_graph.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-134
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_two_beats.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-276
+vllm_ascend/models/deepseek_v4/dsv4_docs/8_deepseek_v4_dspark.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-477
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_sync_state.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-94
+vllm_ascend/models/deepseek_v4/dsv4_docs/0_DeepSeek-V4-Pro-0813-w4a8_config.json
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-130
+vllm_ascend/models/deepseek_v4/dsv4_docs/1_npu_hc_pre_npu.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-3763
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_comb_reduce.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-48
+vllm_ascend/models/deepseek_v41/dsv41_docs/0_DeepSeek-V4.1-Flash-1017_tokenizer_config.json
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-34
+vllm_ascend/models/deepseek_v41/dsv41_docs/4_deepseek_v41_moe.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-375
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_comb_gather.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-37
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_sinkhorn.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-51
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_l0_pipeline.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-117
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_y.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-57
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_mix.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-56
+.gitignore
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 241-243
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/cmd.sh
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-9
+vllm_ascend/models/deepseek_v4/dsv4_docs/6_deepseek_v4_mtp.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-2120
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_l1_pipeline.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-97
+vllm_ascend/models/deepseek_v41/dsv41_docs/11_deepseek_v41_sampling.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-346
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/README.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-127
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_beat_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-324
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_l1_l0.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-60
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_tiling_pairing.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-126
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_writeback.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-40
+vllm_ascend/models/deepseek_v41/dsv41_docs/0_DeepSeek-V4.1-Flash-1017_configuration.json
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1
+vllm_ascend/models/deepseek_v41/dsv41_docs/0_deepseek_v41_arch.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-290
+vllm_ascend/models/deepseek_v4/dsv4_docs/4_deepseek_v4_moe.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-456
+vllm_ascend/models/deepseek_v41/dsv41_docs/1_npu_hc_pre_npu.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-3886
+vllm_ascend/models/deepseek_v41/dsv41_docs/2_npu_hc_post_npu.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-890
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_fractal16.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-5411
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_post_compute.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-64
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/mhc.drawio
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-2950
+vllm_ascend/models/deepseek_v4/dsv4_docs/2_npu_hc_post_npu.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-869
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_core_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-144
+vllm_ascend/models/deepseek_v41/dsv41_docs/5_deepseek_v41_kv_cache.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-447
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_handshake.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-127
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_mmad_ab.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-64
+vllm_ascend/models/deepseek_v4/dsv4_docs/5_deepseek_v4_kv_cache.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-425
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_comb_compute.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-45
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/analysis_tiling.py
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-622
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/hc_pre_run.py
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-62
+vllm_ascend/models/deepseek_v4/dsv4_docs/3_deepseek_v4_attn.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-656
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_pre.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-56
+vllm_ascend/models/deepseek_v41/dsv41_docs/10_deepseek_v41_multimodal.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-452
+vllm_ascend/models/deepseek_v41/dsv41_docs/3_deepseek_v41_attn.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-506
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/platform_probe.cpp
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-135
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_r.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-51
+vllm_ascend/models/deepseek_v41/dsv41_docs/9_deepseek_v41_decoder_replay.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-401
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_post_ub.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-42
+docs/source/tutorials/models/DeepSeek-V4-Flash.md
+  s_059f2cc83c76ff::t_fd6bcf85c03051 1681
+vllm_ascend/models/deepseek_v41/dsv41_docs/0_DeepSeek-V4.1-Flash-1017_config.json
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-170
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_ws1_pipeline.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-49
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_post_formula.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-64
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_mmad_a2.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-146
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aiv_mte_pipeline.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-262
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_overview.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-101
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/run.sh
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-27
+vllm_ascend/models/deepseek_v41/dsv41_docs/8_deepseek_v41_dspark.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-522
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_comb.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-33
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/0_mhc.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-1892
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_dataflow.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-48
+vllm_ascend/models/deepseek_v4/dsv4_docs/7_deepseek_v4_postprocess.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-685
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_sync_wave.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-111
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_post.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-33
+vllm_ascend/models/deepseek_v41/dsv41_docs/6_deepseek_v41_engram.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-529
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/run.sh
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-11
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/exemperiment.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-249
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_post_core_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-46
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aiv_cast_path.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-54
+vllm_ascend/models/deepseek_v4/dsv4_docs/0_deepseek_v4_arch.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-805
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_kernel_overview.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-131
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_aic_k_accum.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-79
+vllm_ascend/models/deepseek_v41/dsv41_docs/7_deepseek_v41_mtp.md
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-497
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_comb_writeback.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-44
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part1_aiv_split.svg
+  s_059f2cc83c76ff::t_ea95d8fe2c2ac0 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5359553e3d758debe1fc40ccd4f29b5f116cb0b",
+  "prompts": {},
+  "sessions": {
+    "s_059f2cc83c76ff": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-1a5c3458-0739-4c42-b2e7-fcd2105aee19",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
