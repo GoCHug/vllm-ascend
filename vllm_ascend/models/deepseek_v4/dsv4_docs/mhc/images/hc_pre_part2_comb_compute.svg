@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="280" viewBox="0 0 900 280" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#5b7fb5"/>
+    </marker>
+  </defs>
+  <rect width="900" height="280" fill="#ffffff"/>
+  <text x="30" y="40" font-size="19" font-weight="700" fill="#1f2937">⑤ 逐平面乘加：m·r·s2 + b2</text>
+  <text x="30" y="62" font-size="12" fill="#6b7280">16 个平面各做一次，r 在平面间复用，形状与 ④ 相同</text>
+
+  <g font-size="11.5">
+    <rect x="30" y="100" width="180" height="80" rx="8" fill="#eaf5ec" stroke="#5c8a63"/>
+    <text x="46" y="126" font-size="12" font-weight="600" fill="#2f5a38">16 个平面</text>
+    <text x="46" y="148" font-size="11" fill="#4a7a52">(rows,) × 16</text>
+    <text x="46" y="168" font-size="10.5" fill="#6b9a72">来自 ④</text>
+
+    <rect x="244" y="100" width="150" height="80" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="260" y="126" font-size="12" font-weight="600" fill="#3d2a63">Mul · r</text>
+    <text x="260" y="148" font-size="11" fill="#6b5a8a">r 复用 16 次</text>
+
+    <rect x="428" y="100" width="150" height="80" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="444" y="126" font-size="12" font-weight="600" fill="#3d2a63">Muls · s2</text>
+    <text x="444" y="148" font-size="11" fill="#6b5a8a">标量</text>
+
+    <rect x="612" y="100" width="150" height="80" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="628" y="126" font-size="12" font-weight="600" fill="#3d2a63">Add · b2</text>
+    <text x="628" y="148" font-size="11" fill="#6b5a8a">b2 = base[8:24]</text>
+
+    <rect x="796" y="100" width="74" height="80" rx="8" fill="#fff4e5" stroke="#c98a3a"/>
+    <text x="810" y="126" font-size="11.5" font-weight="600" fill="#4a3110">logits</text>
+    <text x="806" y="148" font-size="10" fill="#8a6630">(rows,16)</text>
+  </g>
+
+  <g stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)">
+    <line x1="214" y1="140" x2="238" y2="140"/>
+    <line x1="398" y1="140" x2="422" y2="140"/>
+    <line x1="582" y1="140" x2="606" y2="140"/>
+    <line x1="766" y1="140" x2="790" y2="140"/>
+  </g>
+
+  <rect x="30" y="200" width="840" height="44" rx="8" fill="#f8fafc" stroke="#dbe2ea"/>
+  <text x="46" y="227" font-size="12" fill="#334155">logits = m · r · s₂ + b₂　，m 为 mixes 第 8–23 列，s₂ = hc_scale[2]</text>
+
+  <text x="30" y="268" font-size="12" fill="#475569">这一步只做缩放与偏置，不做归一化；归一化留给下一步的 softmax 和 Sinkhorn。</text>
+</svg>

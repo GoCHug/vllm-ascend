@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440">
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+<path d="M0,0 L7,3 L0,6 z" fill="#64748b"/>
+</marker>
+</defs>
+<rect width="1200" height="440" fill="#ffffff"/>
+<text x="600" y="34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="21" font-weight="700" fill="#0f172a">Sinkhorn 组：comb 怎么算（key 0）</text>
+<text x="600" y="58" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#64748b">每核连续 ceil(2048/(48−p)) 行，批内 ≤64 行；comb 每 token 16 个数 = 4×4</text>
+
+<rect x="50" y="88" width="250" height="84" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6"/>
+<text x="66" y="112" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#3730a3">ws2 的 8–23 列</text>
+<text x="66" y="134" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#4338ca">3 段相加 → (rows, 16)</text>
+<text x="66" y="154" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#4338ca">16 = 4×4 compact 布局</text>
+
+<rect x="50" y="196" width="250" height="80" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6"/>
+<text x="66" y="220" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#155e75">ws3 对角</text>
+<text x="66" y="242" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#0e7490">3 段相加 → Σx²</text>
+<text x="66" y="262" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#0e7490">→ r (rows,)</text>
+
+<rect x="340" y="88" width="260" height="120" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="356" y="114" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a">① 跨 3 段求和</text>
+<text x="356" y="138" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#334155">comb 16 列 → (rows, 16)</text>
+<text x="356" y="160" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#334155">按 4×4 compact 重排</text>
+<text x="356" y="184" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">同批的 r 已由 CalcRsqrt 算好</text>
+
+<rect x="640" y="88" width="260" height="90" rx="8" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6"/>
+<text x="656" y="114" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#4c1d95">② softmax（每行 4 个）</text>
+<text x="656" y="138" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#5b21b6">m·r·s2 + b2 → softmax</text>
+<text x="656" y="160" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">得到 4×4 里每行的初始分布</text>
+
+<rect x="640" y="210" width="260" height="110" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="656" y="236" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#4c1d95">③ 行列交替归一</text>
+<text x="656" y="260" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#5b21b6">先列归一 1 次</text>
+<text x="656" y="282" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#5b21b6">再 (iters−1) 轮：行 → 列</text>
+<text x="656" y="304" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">iters = 20（tiling 给定），每轮加 ε</text>
+
+<rect x="940" y="222" width="196" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="956" y="244" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#4c1d95">combFrag (rows, 16)</text>
+<text x="956" y="262" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#5b21b6">= 4×4 / token → GM</text>
+
+<line x1="302" y1="130" x2="336" y2="124" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="302" y1="236" x2="336" y2="192" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="602" y1="148" x2="636" y2="140" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="770" y1="180" x2="770" y2="206" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="902" y1="252" x2="936" y2="248" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M700,322 C700,352 840,352 840,322" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="770" y="372" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#6d28d9">(iters−1) 轮循环，每轮都重新加起来为 1</text>
+
+<text x="50" y="404" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#334155">· comb 只读 ws2 的 8–23 列；r 用同批已算好的结果，不重复读 ws3。写回 combFrag，每 token 16 个 float 即 4×4。</text>
+</svg>

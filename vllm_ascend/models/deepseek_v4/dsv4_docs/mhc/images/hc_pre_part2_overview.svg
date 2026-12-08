@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="780" viewBox="0 0 1360 780">
+<defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1360" height="780" fill="#ffffff"/>
+<text x="680" y="34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">Part 2（T = 2048）：48 个 AIV 分两组（MPMD），各自从 ws3 / ws2 算自己的 r 与列</text>
+<text x="680" y="58" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#64748b">r 和 mixes 切片都不是全局张量：每个核只为自己那段行各算一份，两组各做一遍（同一 token 的 r 算两次），不落 GM</text>
+
+<rect x="40" y="120" width="230" height="92" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/>
+<text x="155" y="144" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">ws3 · 平方和</text>
+<text x="155" y="166" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">[3][2048][16] fp32 · 384 KB</text>
+<text x="155" y="186" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">16×16 Gram 的一行，只取对角 Σx²</text>
+<text x="155" y="202" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">每 token 16 个数</text>
+
+<rect x="40" y="228" width="230" height="92" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/>
+<text x="155" y="252" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">ws2 · 24 列 logits</text>
+<text x="155" y="274" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">[3][2048][128] fp32 · 3 MB</text>
+<text x="155" y="294" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">行距 128 = 512 B 对齐，有效 576 KB</text>
+<text x="155" y="310" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">0–3 pre · 4–7 post · 8–23 comb</text>
+
+<rect x="40" y="336" width="230" height="92" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8"/>
+<text x="155" y="360" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#c2410c">x · 原始 bf16</text>
+<text x="155" y="382" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#475569">(2048, 4, 7168) bf16 · 112 MB</text>
+<text x="155" y="402" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">4 条流，只读；按行、按 3584 列重读</text>
+<text x="155" y="418" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">不读 ws1 的 fp32 副本</text>
+
+<rect x="320" y="106" width="1000" height="334" rx="12" fill="#f7fdfa" stroke="#3f8f7d" stroke-width="1.8" stroke-dasharray="6 4"/>
+<text x="340" y="130" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f766e">组 1：pre / post / y · 37 个 AIV（blockIdx 0–36）</text>
+<text x="340" y="147" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">每核 56 行（末核 32），UB 按容量分 14 批 × 4 行；共享同一套 r 与 (rows,8) 的 mixes，只在本核 UB 里</text>
+
+<rect x="340" y="160" width="560" height="66" rx="8" fill="#e0f2fe" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="356" y="180" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#1d4ed8">本核先做（rows = 本核行数，不落 GM）</text>
+<text x="356" y="198" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#334155">① CalcRsqrt：ws3 跨 3 段求和 + 取对角 → r (rows,)</text>
+<text x="356" y="216" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#334155">② 读 ws2 的 0–7 列，跨 3 段求和 → ×r → (rows, 8)</text>
+
+<rect x="340" y="240" width="460" height="64" rx="8" fill="#e6f4f1" stroke="#3f8f7d" stroke-width="1.6"/>
+<text x="356" y="260" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f766e">pre = 前 4 列</text>
+<text x="356" y="280" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#334155">× s₀ → + b₀ → σ → + ε</text>
+<text x="356" y="296" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">sigmoid 门控；4 个权重和 ≠ 1</text>
+
+<rect x="840" y="240" width="220" height="64" rx="8" fill="#e6f4f1" stroke="#3f8f7d" stroke-width="1.4"/>
+<text x="950" y="264" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f766e">pre</text>
+<text x="950" y="286" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">(2048, 4) fp32 · 32 KB</text>
+
+<rect x="340" y="312" width="460" height="64" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="356" y="332" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">post = 后 4 列</text>
+<text x="356" y="352" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#334155">× s₁ → + b₁ → σ → × 2</text>
+<text x="356" y="368" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">同一批、同一块 UB；落在 (0,2)，中心 1</text>
+
+<rect x="840" y="312" width="220" height="64" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.4"/>
+<text x="950" y="336" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">post</text>
+<text x="950" y="358" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">(2048, 4) fp32 · 32 KB</text>
+
+<rect x="340" y="384" width="720" height="44" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+<text x="356" y="403" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#15803d">y[i,t] = Σⱼ pre[i,j] · x[i,j,t] → (2048, 7168) bf16 · 28 MB</text>
+<text x="356" y="420" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#475569">Cast→fp32 · ×pre（Brcb）· 1 Mul + 3 MulAdd · Cast→bf16；逐批 rows × 3584 列，x 从 GM 重读</text>
+
+<rect x="320" y="456" width="1000" height="274" rx="12" fill="#fbf8fe" stroke="#8a6fb0" stroke-width="1.8" stroke-dasharray="6 4"/>
+<text x="340" y="480" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#5b21b6">组 2：comb（Sinkhorn）· 11 个 AIV（blockIdx 37–47）</text>
+<text x="340" y="497" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">每核 187 行（末核 178），UB 按容量分 3 批 × 64 行；r 同样自己算一遍，mixes 只取 8–23 列</text>
+
+<rect x="340" y="510" width="560" height="66" rx="8" fill="#ede9fe" stroke="#8a6fb0" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="356" y="530" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#5b21b6">本核先做（rows = 本核行数，不落 GM）</text>
+<text x="356" y="548" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#334155">① CalcRsqrt：ws3 跨 3 段求和 + 取对角 → r (rows,)</text>
+<text x="356" y="566" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#334155">② 读 ws2 的 8–23 列，跨 3 段求和 → ×r → (rows, 16)</text>
+
+<rect x="340" y="586" width="460" height="104" rx="8" fill="#f3eefc" stroke="#8a6fb0" stroke-width="1.6"/>
+<text x="356" y="606" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#5b21b6">comb = 16 列 → 每 token 一个 4×4</text>
+<text x="356" y="626" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#334155">× s₂ → + b₂ → softmax(4) + ε</text>
+<text x="356" y="645" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#334155">→ 列归一 → 19 ×（行归一 → 列归一）</text>
+<text x="356" y="664" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">16 列重排成元素主序，一条指令处理一批 token</text>
+<text x="356" y="680" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">第 0 轮只列归一；iters = 20，列和 = 1、行和逐轮收敛</text>
+
+<rect x="840" y="586" width="220" height="88" rx="8" fill="#f3eefc" stroke="#8a6fb0" stroke-width="1.4"/>
+<text x="950" y="610" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#5b21b6">comb</text>
+<text x="950" y="632" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">(2048, 4, 4) fp32 · 128 KB</text>
+<text x="950" y="652" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">[源流, 目标流]；给 hc_post 混合</text>
+
+<text x="340" y="712" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#64748b">两组都覆盖全部 token，只是算的输出不同；tiling 设 schedule mode = 1（batch mode），两套代码各自调度、互不等待。</text>
+
+<line x1="270" y1="168" x2="298" y2="168" stroke="#94a3b8" stroke-width="1.8"/>
+<path d="M298,168 V537 H336" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+<line x1="298" y1="192" x2="336" y2="192" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+
+<line x1="270" y1="274" x2="310" y2="274" stroke="#94a3b8" stroke-width="1.8"/>
+<path d="M310,274 V215 H336" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M310,274 V552 H336" fill="none" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+
+<line x1="270" y1="400" x2="336" y2="400" stroke="#ea580c" stroke-width="1.8" marker-end="url(#ar)"/>
+<text x="303" y="392" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#c2410c">x（4 条流）</text>
+
+<line x1="400" y1="226" x2="400" y2="236" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>
+<line x1="400" y1="576" x2="400" y2="582" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>
+
+<line x1="800" y1="272" x2="836" y2="272" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+<line x1="800" y1="344" x2="836" y2="344" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+<line x1="800" y1="640" x2="836" y2="640" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ar)"/>
+
+<path d="M1060,272 H1076 V406 H1064" fill="none" stroke="#3f8f7d" stroke-width="1.8" marker-end="url(#ar)"/>
+<text x="1088" y="340" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#0f766e" transform="rotate(-90 1088 340)">pre</text>
+
+<text x="680" y="762" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">尺寸按 T = 2048；ws2 的 128 行距只为 512 B 对齐；四个输出直接写 GM，无 D2H；y 全程 fp32 算、写回 bf16。</text>
+</svg>

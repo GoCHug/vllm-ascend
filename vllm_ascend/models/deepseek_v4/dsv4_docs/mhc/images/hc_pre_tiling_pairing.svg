@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<rect width="1200" height="760" fill="#ffffff"/>
+<text x="600" y="40" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a">Part 1 · vector：x 切块给 48 个 AIV</text>
+<text x="600" y="68" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" fill="#64748b">x (2048, 4, 7168) 按形状切 8 × 3 块，每块 256 行；块内再对半分给两个 AIV，各 128 行</text>
+
+<text x="100" y="112" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">① x 按 M × K 切块，每块标两个 AIV</text>
+<text x="100" y="132" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">块内 256 行：偶数 AIV 拿 rows 0–127，奇数 AIV 拿 rows 128–255</text>
+
+<text x="175" y="156" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#475569">K0 · 9728</text>
+<text x="337" y="156" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#475569">K1 · 9728</text>
+<text x="499" y="156" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#475569">K2 · 9216</text>
+
+<text x="88" y="204" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M0</text>
+<rect x="100" y="170" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="194" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 0 / 1</text>
+<text x="175" y="212" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="170" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="194" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 2 / 3</text>
+<text x="337" y="212" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="170" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="194" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 4 / 5</text>
+<text x="499" y="212" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="266" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M1</text>
+<rect x="100" y="232" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 6 / 7</text>
+<text x="175" y="274" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="232" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 8 / 9</text>
+<text x="337" y="274" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="232" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="256" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 10 / 11</text>
+<text x="499" y="274" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="328" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M2</text>
+<rect x="100" y="294" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="318" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 12 / 13</text>
+<text x="175" y="336" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="294" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="318" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 14 / 15</text>
+<text x="337" y="336" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="294" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="318" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 16 / 17</text>
+<text x="499" y="336" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="390" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M3</text>
+<rect x="100" y="356" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="380" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 18 / 19</text>
+<text x="175" y="398" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="356" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="380" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 20 / 21</text>
+<text x="337" y="398" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="356" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="380" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 22 / 23</text>
+<text x="499" y="398" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="452" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M4</text>
+<rect x="100" y="418" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="442" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 24 / 25</text>
+<text x="175" y="460" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="418" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="442" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 26 / 27</text>
+<text x="337" y="460" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="418" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="442" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 28 / 29</text>
+<text x="499" y="460" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="514" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M5</text>
+<rect x="100" y="480" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="504" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 30 / 31</text>
+<text x="175" y="522" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="480" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="504" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 32 / 33</text>
+<text x="337" y="522" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="480" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="504" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 34 / 35</text>
+<text x="499" y="522" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="576" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M6</text>
+<rect x="100" y="542" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="566" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 36 / 37</text>
+<text x="175" y="584" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="542" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="566" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 38 / 39</text>
+<text x="337" y="584" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="542" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="566" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 40 / 41</text>
+<text x="499" y="584" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="88" y="638" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" font-weight="700" fill="#475569">M7</text>
+<rect x="100" y="604" width="150" height="54" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="175" y="628" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#1e40af">AIV 42 / 43</text>
+<text x="175" y="646" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#1e3a8a">256 行 × 9728</text>
+<rect x="262" y="604" width="150" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="337" y="628" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">AIV 44 / 45</text>
+<text x="337" y="646" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#7c2d12">256 行 × 9728</text>
+<rect x="424" y="604" width="150" height="54" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="499" y="628" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#166534">AIV 46 / 47</text>
+<text x="499" y="646" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#14532d">256 行 × 9216</text>
+
+<text x="337" y="686" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">48 个 AIV = 8 个 M 块 × 3 个 K 段 × 2 半</text>
+
+<rect x="620" y="150" width="520" height="520" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="640" y="180" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">② 一块 256 行，对半分给两个 AIV</text>
+<text x="640" y="202" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">以 AIV 0 / 1 为例（M0 × K0）</text>
+
+<rect x="640" y="216" width="480" height="56" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="656" y="240" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" font-weight="700" fill="#1e40af">AIC 0 领到的块：256 行 × 9728 列</text>
+<text x="656" y="259" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#1e3a8a">mVectorLength = (realMSize + 1) / 2 = 128</text>
+
+<rect x="640" y="286" width="480" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="656" y="308" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5b21b6">AIV 0（blockIdx 偶）：rows 0–127，128 行</text>
+<text x="656" y="326" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#4c1d95">写 ws1 槽的上半</text>
+<rect x="640" y="344" width="480" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="656" y="366" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5b21b6">AIV 1（blockIdx 奇）：rows 128–255，128 行</text>
+<text x="656" y="384" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#4c1d95">写 ws1 槽的下半</text>
+
+<line x1="640" y1="414" x2="1120" y2="414" stroke="#e2e8f0" stroke-width="1.2"/>
+<text x="640" y="438" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">每拍 1024 列：两个 AIV 各转 128 行 bf16 → fp32</text>
+<text x="640" y="460" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">合写一槽 ws1 (256, 1024)，双槽按 i % 2 轮换</text>
+<text x="640" y="482" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">K 段 9728 → 10 拍；K2 的 9216 → 9 拍</text>
+<text x="640" y="518" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#334155">块的 AIV 编号 = 2 × (3m + k) + 半</text>
+<text x="640" y="540" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">m = M 块号（0–7），k = K 段号（0–2），半 = 0 / 1</text>
+<text x="640" y="562" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">blockIdx / 2 对到配对的 AIC，奇偶决定上半 / 下半</text>
+<text x="640" y="600" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#94a3b8">vector 只切 M 的行；K 的切分见下一张 cube 图</text>
+</svg>

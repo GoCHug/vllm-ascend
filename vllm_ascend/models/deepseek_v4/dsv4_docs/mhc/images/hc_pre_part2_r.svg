@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="230" viewBox="0 0 980 230" font-family="sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="32" font-size="15" font-weight="600" fill="#1e293b">r 的推导：ws3 的三段部分和 → 每行的 r</text>
+  <text x="30" y="56" font-size="13" fill="#475569">r_i = 1 / √( Σx²_i / 28672 + 1e-6 )</text>
+
+  <!-- 1. ws3 -->
+  <rect x="30" y="78" width="155" height="92" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="107" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#312e81">ws3 三段部分和</text>
+  <text x="107" y="127" font-size="11" text-anchor="middle" fill="#4338ca">[3][2048][16] fp32</text>
+  <text x="107" y="146" font-size="11" text-anchor="middle" fill="#4338ca">每 token 16 slot</text>
+
+  <!-- 2. 跨段相加 -->
+  <rect x="225" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="302" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">跨段相加</text>
+  <text x="302" y="127" font-size="11" text-anchor="middle" fill="#64748b">ReduceSum</text>
+  <text x="302" y="146" font-size="11" text-anchor="middle" fill="#64748b">dim1 = 3</text>
+
+  <!-- 3. 取对角 -->
+  <rect x="420" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="497" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">按相位取对角</text>
+  <text x="497" y="127" font-size="11" text-anchor="middle" fill="#64748b">GatherMask</text>
+  <text x="497" y="146" font-size="11" text-anchor="middle" fill="#64748b">offset = row % 16</text>
+
+  <!-- 4. 归一化 -->
+  <rect x="615" y="78" width="155" height="92" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="692" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#1e293b">归一化</text>
+  <text x="692" y="127" font-size="11" text-anchor="middle" fill="#64748b">×1/k → +ε → √ → 1/·</text>
+  <text x="692" y="146" font-size="11" text-anchor="middle" fill="#64748b">k = 28672</text>
+
+  <!-- 5. r -->
+  <rect x="810" y="78" width="140" height="92" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="880" y="106" font-size="13" font-weight="600" text-anchor="middle" fill="#065f46">r</text>
+  <text x="880" y="127" font-size="11" text-anchor="middle" fill="#047857">每行 1 个 float</text>
+  <text x="880" y="146" font-size="11" text-anchor="middle" fill="#047857">留 UB，不落 GM</text>
+
+  <!-- arrows -->
+  <line x1="187" y1="124" x2="222" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="382" y1="124" x2="417" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="577" y1="124" x2="612" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="772" y1="124" x2="807" y2="124" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- 注 -->
+  <text x="30" y="200" font-size="11" fill="#64748b">① 一条 DMA 搬完 3 段（nBurst=3）</text>
+  <text x="330" y="200" font-size="11" fill="#64748b">② 沿段维求和，3 段合并成 1 份</text>
+  <text x="640" y="200" font-size="11" fill="#64748b">③ 16 个 slot 只取 1 个　④ 标量运算，步间 PipeBarrier</text>
+</svg>

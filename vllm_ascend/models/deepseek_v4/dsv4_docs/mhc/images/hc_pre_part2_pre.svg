@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="350" viewBox="0 0 940 350" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#5b7fb5"/>
+    </marker>
+  </defs>
+  <rect width="940" height="350" fill="#ffffff"/>
+  <text x="30" y="42" font-size="20" font-weight="700" fill="#1f2937">③ 算 pre：mixes 前 4 列原地变成 pre</text>
+  <text x="30" y="66" font-size="12.5" fill="#6b7280">ProcessPre，一行 5 条向量指令；r 按行广播，b0 沿列广播</text>
+
+  <g font-size="12">
+    <rect x="30" y="120" width="110" height="70" rx="8" fill="#eef1f5" stroke="#8b98ab"/>
+    <text x="42" y="148" font-size="12" font-weight="600" fill="#243040">mixes</text>
+    <text x="42" y="170" font-size="11" fill="#5b6577">(rows, 4)</text>
+
+    <rect x="170" y="120" width="104" height="70" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="182" y="148" font-size="12" font-weight="600" fill="#3d2a63">× r</text>
+    <text x="182" y="170" font-size="11" fill="#6b5a8a">按行广播</text>
+
+    <rect x="304" y="120" width="104" height="70" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="316" y="148" font-size="12" font-weight="600" fill="#3d2a63">× s0</text>
+    <text x="316" y="170" font-size="11" fill="#6b5a8a">标量</text>
+
+    <rect x="438" y="120" width="104" height="70" rx="8" fill="#f1ecfa" stroke="#7a5aa8"/>
+    <text x="450" y="148" font-size="12" font-weight="600" fill="#3d2a63">+ b0</text>
+    <text x="450" y="170" font-size="11" fill="#6b5a8a">沿列广播</text>
+
+    <rect x="572" y="120" width="110" height="70" rx="8" fill="#fff4e5" stroke="#c98a3a"/>
+    <text x="584" y="148" font-size="12" font-weight="600" fill="#4a3110">sigmoid</text>
+    <text x="584" y="170" font-size="11" fill="#8a6630">σ(·)</text>
+
+    <rect x="712" y="120" width="104" height="70" rx="8" fill="#fff4e5" stroke="#c98a3a"/>
+    <text x="724" y="148" font-size="12" font-weight="600" fill="#4a3110">+ ε</text>
+    <text x="724" y="170" font-size="11" fill="#8a6630">1e-6</text>
+
+    <rect x="846" y="120" width="70" height="70" rx="8" fill="#eaf5ec" stroke="#5c8a63"/>
+    <text x="860" y="148" font-size="12" font-weight="600" fill="#2f5a38">pre</text>
+    <text x="854" y="170" font-size="10.5" fill="#4a7a52">(rows,4)</text>
+  </g>
+
+  <g stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)">
+    <line x1="144" y1="155" x2="164" y2="155"/>
+    <line x1="278" y1="155" x2="298" y2="155"/>
+    <line x1="412" y1="155" x2="432" y2="155"/>
+    <line x1="546" y1="155" x2="566" y2="155"/>
+    <line x1="686" y1="155" x2="706" y2="155"/>
+    <line x1="820" y1="155" x2="840" y2="155"/>
+  </g>
+
+  <rect x="30" y="222" width="886" height="58" rx="8" fill="#f8fafc" stroke="#dbe2ea"/>
+  <text x="46" y="244" font-size="12" fill="#334155">pre = σ(r · s0 · m + b0) + ε　，m 为 mixes 前 4 列</text>
+  <text x="46" y="266" font-size="11.5" fill="#64748b">s0 = hc_scale[0]，b0 = hc_base[0:4]；结果原地覆盖 mixes 前 4 列，不额外申请 UB</text>
+
+  <text x="30" y="312" font-size="12" fill="#475569">注意：pre 是 sigmoid + ε，不是 softmax——4 个权重之和 ≠ 1，</text>
+  <text x="30" y="334" font-size="12" fill="#475569">所以 y 的尺度可以大于单条流，这也是 pre / post 用 σ 而不是归一化的原因。</text>
+</svg>

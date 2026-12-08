@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" font-family="'Segoe UI','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#5b7fb5"/>
+    </marker>
+  </defs>
+  <rect width="900" height="320" fill="#ffffff"/>
+  <text x="30" y="40" font-size="19" font-weight="700" fill="#1f2937">⑦ 还原布局并写回：16 平面 → (rows,16) → 一次 CopyOut</text>
+  <text x="30" y="62" font-size="12" fill="#6b7280">GatherElementMajorToCompact 转回行主序；GM 行距正好 16，整批一条指令搬完</text>
+
+  <rect x="30" y="96" width="300" height="120" rx="8" fill="#eaf5ec" stroke="#5c8a63"/>
+  <text x="46" y="120" font-size="12" font-weight="600" fill="#2f5a38">元素主序（16 个平面）</text>
+  <g font-size="10.5" fill="#3f6b47">
+    <text x="46" y="144">平面 0：a0 b0 c0 …</text>
+    <text x="46" y="164">平面 1：a1 b1 c1 …</text>
+    <text x="46" y="184">…</text>
+    <text x="46" y="204">平面 15：a15 b15 …</text>
+  </g>
+
+  <line x1="336" y1="156" x2="396" y2="156" stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="332" y="146" font-size="11" fill="#5b7fb5">GatherElementMajor</text>
+  <text x="332" y="176" font-size="11" fill="#5b7fb5">ToCompact</text>
+
+  <rect x="404" y="96" width="220" height="120" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="420" y="120" font-size="12" font-weight="600" fill="#334155">行主序 (rows, 16)</text>
+  <g font-size="10.5" fill="#475569">
+    <text x="420" y="144">token0：a0 a1 … a15</text>
+    <text x="420" y="164">token1：b0 b1 … b15</text>
+    <text x="420" y="184">token2：c0 c1 … c15</text>
+  </g>
+
+  <line x1="630" y1="156" x2="690" y2="156" stroke="#5b7fb5" stroke-width="1.8" marker-end="url(#a)"/>
+
+  <rect x="698" y="96" width="172" height="120" rx="8" fill="#eaf0fb" stroke="#4f6fa8"/>
+  <text x="712" y="120" font-size="12" font-weight="600" fill="#243f66">CopyOut ×1</text>
+  <text x="712" y="142" font-size="10.5" fill="#3d5f8f">GM 行距 = 16</text>
+  <text x="712" y="162" font-size="10.5" fill="#3d5f8f">rows × 16 一次搬完</text>
+  <text x="712" y="182" font-size="10.5" fill="#3d5f8f">不像 post 要逐行</text>
+
+  <rect x="30" y="240" width="840" height="44" rx="8" fill="#f8fafc" stroke="#dbe2ea"/>
+  <text x="46" y="267" font-size="12" fill="#334155">combFragGm[globalRowOffset × 16]　，按 [源流, 目标流] 排布，hc_post 直接按这个下标读</text>
+
+  <text x="30" y="308" font-size="12" fill="#475569">写盘前不需要转置：第 c 条输出流用的就是每 token 的第 c 个元素。</text>
+</svg>
