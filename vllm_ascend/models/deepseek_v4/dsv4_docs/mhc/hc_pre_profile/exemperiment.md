@@ -4,23 +4,23 @@
 
 三件事：
 
-1. **把算子单独跑起来**：用 `hc_pre_run.py` 直接调用 `torch.ops._C_ascend.npu_hc_pre_v2`，不跑整个模型，输入按真实 forward 构造，方便反复采集。
+1. **把算子单独跑起来**：用 `hc_pre_run.py` 直接调用 `torch.ops._C_ascend.npu_hc_pre_v2`，不跑整个模型，输入按 dsv4 pro 真实 forward 构造，方便反复采集。
 2. **把 profiling 采下来**：在 A2 / A3 上采集这个算子的 profiling，看清 Cube（AIC）与 Vector（AIV）两类核各自的指令流。
 3. **把 profiling 读明白**：聚焦 Part 1（AIV 转换 + AIC 矩阵乘的接力段），从指令队列的时序里读出「分拍 / 双槽 / 同步」的设计，学会用 profiling 反推 kernel 在干什么。
 
 读完应能对着一张流水图回答：一拍多长、谁在等谁、双槽为什么能提速，以及在 profiling 里哪里能看到这些证据。
 
-## 结论先行
+## 1.1 结论先行
 
 本实验采 core0，即 **M 块 0 × K 段 0** 的那一对核（1 AIC + 2 AIV），负责 `x` 的 256 个 token 与 K 的前 9728 列。
 
 | 问题 | 答案 | 详见 |
 | --- | --- | --- |
-| 一拍多长 | 1024 列（`cvLoopKSize`）；core0 共 10 拍，`9728 = 9×1024 + 512`，末拍只有半宽 | §6.1 |
-| 每核多少行 | 256 行（`singleCoreM`）；2 个 AIV 各 128 行，核内 15 行一批、共 9 批 | §3.3、§6.4 |
-| 谁在等谁 | 冷启动 AIC 等第 0 拍写满；稳态下「AIV 写第 i+1 拍」与「AIC 读第 i 拍」重叠，双方只在槽满 / 槽空时短暂等待；最后收尾一拍 | §6.2 |
-| 双槽为何提速 | 串行 `N(a+b)`，双槽约 `a+b+(N−1)·max(a,b)`，上限由慢的一侧决定 | §6.2 |
-| 数据怎么走 | AIV：GM → UB（cast）→ ws1；AIC：ws1 → L1 → L0A/L0B → Cube → L0C → ws2/ws3 | §6.4、§6.5 |
+| 一拍多长 | 1024 列（`cvLoopKSize`）；core0 共 10 拍，`9728 = 9×1024 + 512`，末拍只有半宽 | §5.1 |
+| 每核多少行 | 256 行（`singleCoreM`）；2 个 AIV 各 128 行，核内 15 行一批、共 9 批 | §3.3、§5.4 |
+| 谁在等谁 | 冷启动 AIC 等第 0 拍写满；稳态下「AIV 写第 i+1 拍」与「AIC 读第 i 拍」重叠，双方只在槽满 / 槽空时短暂等待；最后收尾一拍 | §5.2、§5.3 |
+| 双槽为何提速 | 串行 `N(a+b)`，双槽约 `a+b+(N−1)·max(a,b)`，上限由慢的一侧决定 | §5.2 |
+| 数据怎么走 | AIV：GM → UB（cast）→ ws1；AIC：ws1 → L1 → L0A/L0B → Cube → L0C → ws2/ws3 | §5.4、§5.5 |
 
 **边界。** 本实验只展开 Part 1。
 
@@ -28,12 +28,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 芯片 | NPU 2201（A2 / A3）：24 AIC + 48 AIV；L1 512 KB、L0A 64 KB、L0B 64 KB、L0C 128 KB、UB 191.75 KB |
-| 运行镜像 | `vllm:v0.32.0rc1-a3-openeuler-20261111103136_aarch64`（A3；本实验只用 `npu:0`） |
-| msopprof | 待填：`msopprof --version` |
-| 设备占用 | 单卡独占，避免其他任务干扰仿真与计时 |
-| 采集参数 | `--aic-metrics=TimelineDetail --kernel-name=HcPre --core-id=0` |
-| 产物与耗时 | `opprof_core0/OPPROF_<timestamp>/`（核心文件 `simulator/visualize_data.bin`）；目录大小与采集耗时待填 |
+| 芯片 | NPU 2201（A2 / A3） |
+| 运行镜像 | `vllm:v0.32.0rc1 |
+| msopprof 采集参数 | `--aic-metrics=TimelineDetail --kernel-name=HcPre --core-id=0` |
 
 **一条重要前提。** 上板（真机）采不到 pipe 级流水，硬件 PMU 只有累计计数器；要看 AIC / AIV 的指令时序，必须走 `TimelineDetail`，底层是 CAModel 周期精确仿真。仿真保证**指令级相对时序**可信，但不模拟真实访存竞争与 DVFS，所以本文只引用相对关系（重叠、等待、拍宽），不把绝对时长当性能数据。
 
@@ -118,7 +115,7 @@ K 切成 3 段是为了让 24 个 AIC 铺满网格，代价是每个核只出**�
 
 # 4 实验步骤
 
-四步：① `hc_pre_run.py` 把算子单独跑通；② `run.sh` 采集 core0 的 profiling；③ 用 MindStudio Insight 打开产物；④ 按第 6 章读图。
+四步：① `hc_pre_run.py` 把算子单独跑通；② `run.sh` 采集 core0 的 profiling；③ 用 MindStudio Insight 打开产物；④ 按第 5 章读图。
 
 ## 4.1 `hc_pre_run.py`
 
@@ -244,32 +241,24 @@ echo "[done] opprof_core${CORE_ID}/OPPROF_*/simulator/core${CORE_ID}.*"
 
 `set -e` + 先裸跑一次，是为了在采集前先排除「算子本身跑不通」；采集产物只覆盖 `HcPre`，不会混进别的算子。
 
-## 4.3 复现清单与排错
+## 4.3 采集
 
 ```bash
 bash run.sh                 # core0（M 块 0 × K 段 0），10 拍
 CORE_ID=2 bash run.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾拍对照
 ```
 
-# 5 实验产物
+# 5 实验产物及分析：读懂 Part 1
 
 **图示**：采集产物目录 `opprof_core0/OPPROF_<timestamp>/`，核心文件是 `simulator/visualize_data.bin`。
 
-![采集产物目录：opprof_core0/OPPROF_<timestamp>/](images/image.png)
+![采集产物目录：opprof_core0/OPPROF_<timestamp>/](../images/dirtree.png)
 
 把 `opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/visualize_data.bin` 在 MindStudio Insight 中打开，得到 core0 的时序视图：1 条 AIC 轨道 + 2 条 AIV 轨道。
 
-打开后先确认三件事，再进入分析：
+一对核把整段计算拆成一拍一拍地跑：AIV 交一拍，AIC 接一拍。
 
-1. **核号与网格对得上**：AIC 轨道标号是 0，对应 M 块 0 × K 段 0；AIV 是 0/1 两条，各 128 行。
-2. **kernel 名与采集参数对得上**：视图里只有 `HcPre`，没有别的算子混入。
-3. **时间范围完整**：一次采集覆盖完整一次算子调用，core0 上能看到 10 个拍边界（§6.1）。
-
-# 6 产物分析：读懂 Part 1
-
-一对核把整段计算拆成一拍一拍地跑：AIV 交一拍，AIC 接一拍。要让这条接力既正确又快，得解决三件事——**分拍**定节奏、**双槽**提吞吐、**同步**保正确。
-
-## 6.1 分拍：一拍 1024 列
+## 5.1 分拍：一拍 1024 列
 
 一拍 = 1024 列（`cvLoopKSize`），既是 K 的切分单位，也是 AIV 与 AIC 的同步单位：每拍发一次 flag。`x (256, 9728)` 的 K 在列方向，横向数 10 拍；`hc_fn` 在 GM 上是 `(24, 28672)`，按 K 每拍取 `(24, 1024)`。
 
@@ -292,7 +281,7 @@ CORE_ID=2 bash run.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾�
 
 ![core0 的 10 拍：前 9 拍满宽，第 10 拍只有 512 列](../images/image-2.png)
 
-## 6.2 双槽：把串行变流水
+## 5.2 双槽：把串行变流水
 
 拍切好后，每一拍的交接只有一处，就是 ws1：AIV 写完，AIC 才能读；AIC 读完，AIV 才能覆写。一拍里数据各自从哪来、到哪去：
 
@@ -322,7 +311,7 @@ b = 1.4（AIC 一拍：读 ws1 → 算完 Set(9)）
 
 `a`、`b` 在图上怎么量：`a` 取 AIV 一侧一拍内 MTE2 首条指令到 MTE3 末条指令的宽度；`b` 取 AIC 一侧一拍内从 `Wait(8)` 返回到 `Set(9)` 的宽度（`Set(9)` 挂在 `PIPE_FIX`，即消费链末端）。两者取相邻若干拍的中位数，再和上面的公式对一遍。
 
-## 6.3 同步：双槽带来的新问题
+## 5.3 同步：一对方向相反的计数器
 
 读写一重叠，AIV 就可能正要写某个槽，而 AIC 还在读它。于是需要一对约定：AIV 写好的槽，AIC 何时能读；AIC 读完的槽，AIV 何时能再写。落到代码里是一对方向相反的计数器：
 
@@ -338,7 +327,15 @@ static constexpr uint64_t SYNC_AIC_TO_AIV_FLAG = 9;   // AIC 发 → AIV 收：�
 | 8 `AIV→AIC` | AIV，`PIPE_MTE3`（写 ws1 的 DMA 在这条流水上） | AIC，进 `ComputeDecode` 前 | 这一拍的 fp32 已落 ws1，可以读 | full：可读拍数 |
 | 9 `AIC→AIV` | AIC，`PIPE_FIX`（消费链 `MTE2→MTE1→Cube→FIX` 的末端） | AIV，覆盖写某个槽前 | 该槽已读完，可以再写 | empty：可写槽数 |
 
-## 6.4 AIV：cast 完写进 ws1
+**图示**：如AIC侧SET标记，预置两个空槽set+10个拍同步set+1个收尾交接（FIXP 上共 13 次 `SET_CROSS_CORE`，即 2+10+1）；
+
+![AIC 侧 FIXP 流水上的 13 次 SET_CROSS_CORE：预置 2 次 + 10 拍同步 + 1 次收尾交接](../images/hc_pre_aic_fixp_trace.png)
+
+对应 AIV 上的 13 个同步 WAIT——flag 9 共 12 次（10 拍各一次 + 收尾清账 2 次），外加收尾 flag 13 的一次：
+
+![AIV 侧 FLOWCTRL 流水上的 13 次 WAIT_FLAG_DEVI](../images/hc_pre_aiv_wait_trace.png)
+
+## 5.4 AIV：cast 完写进 ws1
 
 一拍要转的是整块 `x (256, 1024)`：两个 AIV 各领 128 行，核内再按 `stage1MFactor = 15` 行一批送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。
 
@@ -377,7 +374,7 @@ static constexpr uint64_t SYNC_AIC_TO_AIV_FLAG = 9;   // AIC 发 → AIV 收：�
 
 ![AIV 三条队列的实际流水：MTE2 / V / MTE3 错位执行](../images/image-7.png)
 
-## 6.5 AIC：从 ws1 读到 L0C
+## 5.5 AIC：从 ws1 读到 L0C
 
 **数据怎么进 L1。** 2 个 AIV cast 完后，一拍的 fp32 `x (256, 1024)` 落在 ws1，`hc_fn (24, 9728)` 一直在 GM。AIC 的 MTE2 各取所需搬进 L1：`A1` 从 ws1 按 128 列切 8 块、逐块搬（每块 `256×128`，Nd2Nz；末拍只有 4 块）；`B1` 从 GM 一次取 `(24, 1024)` 的整拍，按 16 行补到 32 行。L1 共 512 KB，A1 / B1 各 256 KB、各 2 槽、每槽 128 KB：
 
@@ -430,15 +427,6 @@ L0B（64 KB，2 槽：装同一片的两个来源）
 └────────────────────────┴────────────────────────┘
 ```
 
-**核内四段握手。** AIC 内部的生产 / 消费都在同一条核里，用 `SetFlag` / `WaitFlag` 按块、片两级推进，共四段：
-
-1. **MTE2 → MTE1**：A1 写完一块 / B1 写完一拍，MTE1 才能读（`MM1_MTE2_MTE1_EVENT` / `B_MTE2_MTE1_EVENT`）。
-2. **MTE1 → Cube**：一片装进 L0A / L0B，`MmadA2` / `MmadAB` 才能开始（`MTE1_M_EVENT`）。
-3. **Cube → MTE1**：两条 `Mmad` 都算完，才允许覆写 L0A / L0B 的槽（`M_MTE1_EVENT_L0A` / `M_MTE1_EVENT_L0B`）。
-4. **MTE1 → MTE2**：L1 的块 / 拍读完，MTE2 才能覆写（`X_MTE1_MTE2_EVENT` / `B_MTE1_MTE2_EVENT`）。
-
-L0C 是单块累加器，不参与握手，靠 Cube 队列顺序保证。
-
 各缓冲的占用（对齐前 → NZ 存储）：
 
 | 缓冲 | 分配 | 对齐前 → 存储 | 实用 |
@@ -459,6 +447,10 @@ L0C 是单块累加器，不参与握手，靠 Cube 队列顺序保证。
 
 **为什么 A2 是 16 条、AB 只要 1 条。** A2 需要的是「每 16 个 token 一块的 16×16 Gram」，所以把 256 行切成 16 个 16 行块，第 i 条 `Mmad` 取 A、B 的第 i 个 16 行切片，各出一块 `16×16`——16 块叠起来就是 `256×16` 的 L0C·A2；只有每块的对角线是 `Σx²`，Part 2 按 `i % 16` 去取。若整块 256×256 一次算，L0C 放不下，且 15/16 的非对角块是白算。AB 的 N 只有 24，整块 `256×24` 一条 `Mmad` 就能出全量，不必再切。
 
+**图示**：两次 `Mmad` 的分工——`MmadA2` 走 16 条 16×16，`MmadAB` 走 1 条 256×24。
+
+![两次 Mmad：A2 是 16 条 16×16，AB 是 1 条 256×24](../images/image-8.png)
+
 **跨拍累加，末拍才 Fixp。** 两份结果都留在 L0C 里跨片、跨拍累加（core0 共 304 片 / 10 拍），只有本核 K 段的最后一拍（`isLastK`）才 `Fixp` 写出，避免每拍都写一遍 GM。写回格式不同：
 
 | 落点 | 写出格式 | 原因 |
@@ -468,8 +460,8 @@ L0C 是单块累加器，不参与握手，靠 Cube 队列顺序保证。
 
 所以一个关键读数：**一拍内看不到 AIC 写 ws2/ws3**，部分和只进 L0C；在时间轴上看到 `Fixp`，说明这一拍已经是本核 K 段的最后一拍。
 
-**图示**：两次 `Mmad` 的分工——`MmadA2` 走 16 条 16×16，`MmadAB` 走 1 条 256×24。
+**图示**：等10拍累加全部完成后，将L0C中的部分和搬到ws2、ws3上
 
-![两次 Mmad：A2 是 16 条 16×16，AB 是 1 条 256×24](../images/image-8.png)
+![全部拍结束后，L0C搬到ws2、ws3上](../images/fixl0c.png)
 
-
+至此，Part 1完成。
