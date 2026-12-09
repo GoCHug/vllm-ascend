@@ -1,0 +1,371 @@
+0_topic/precision/cases/README.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-216
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24373
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/cases/2_单机多卡/22_pr14248_dsa_dspark.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-83
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/cases/2_单机多卡/17_issue4273_dp8_quant_sp.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-96
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1747
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-7
+0_topic/precision/experiment/qwen25-pp/dump/true/step10/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/cases/1_单机单卡/04_pr49292_qwen3vl_mrope_stride.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-90
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/cases/2_单机多卡/21_pr7079_eagle3_cp.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-94
+0_topic/precision/cases/3_多机多卡/25_issue10253_swa_stale_nan.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-139
+0_topic/precision/experiment/qwen25-pp/ai_analyse.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-426
+0_topic/precision/cases/3_多机多卡/27_pr11601_cache_group_ids_metadata.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-131
+0_topic/precision/11_issue7792_mooncake_glm5_503900.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-340
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-438
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/8_issue7707_chain_breakage_concurrency.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-318
+0_topic/precision/cases/1_单机单卡/12_issue49716_int8_kv_layout_refactor.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-94
+0_topic/precision/experiment/gemma-3-pr6469/repro_pr6469.py
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-64
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-461
+0_topic/precision/cases/1_单机单卡/11_pr11508_pcp_chunk_ssm_state.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-94
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/cases/1_单机单卡/08_pr6958_lora_graph_num_active.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-86
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/cases/2_单机多卡/19_pr7460_full_decode_only_padded.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-92
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/cases/1_单机单卡/03_pr46533_rejection_sampler_placeholder.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-93
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-7
+0_topic/precision/1_pr8540_tp_unequal_mtp_kv.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-323
+0_topic/precision/0_overview.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-200
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/cases/1_单机单卡/10_pr12201_mxfp4_scale.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-116
+0_topic/precision/cases/1_单机单卡/06_pr35157_mamba_state_stale_idx.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-90
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/0_precision.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-2424
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/cases/3_多机多卡/23_pr11886_total_kv_heads_transfer.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-126
+0_topic/precision/cases/1_单机单卡/02_pr12424_swiglu_quant.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-114
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-436
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23402
+0_topic/precision/experiment/gemma-3-pr6469/curl_bug_screen.txt
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-2
+0_topic/precision/experiment/gemma-3-pr6469/curl_fixed_screen.txt
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-2
+0_topic/precision/cases/1_单机单卡/09_issue51094_mamba_offload_chunk.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-95
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23630
+0_topic/precision/cases/2_单机多卡/15_pr5816_eagle3_sp_drafter.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-92
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/experiment/qwen25-pp/dump/false/step5/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/4_pr11601_cache_group_ids_metadata.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-301
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/cases/3_多机多卡/31_pr13195_paged_attn_fallback_pd.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-90
+0_topic/precision/experiment/gemma-3-pr6469/curl_bug_request.sh
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-18
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/cases/1_单机单卡/05_pr42143_eagle3_norm_before_fc.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-90
+0_topic/precision/7_issue44238_mooncake_batch_transfer_race.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-366
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/experiment/qwen25-pp/dump/true/step10/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-7
+0_topic/precision/experiment/qwen25-pp/dump/true.sh
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23
+0_topic/precision/cases/2_单机多卡/14_pr5647_pcp_slot_mapping_stale.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-90
+0_topic/precision/experiment/gemma-3-pr6469/curl_fixed_request.sh
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-18
+0_topic/precision/experiment/gemma-3-pr6469/fix_pr6469.py
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-48
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-466
+0_topic/precision/cases/2_单机多卡/18_issue12723_triton_rope_rotary.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-101
+0_topic/precision/cases/2_单机多卡/20_pr11663_a5_mxfp4_ep.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-85
+0_topic/precision/cases/3_多机多卡/33_issue12957_pp4_rdma_stale_kv.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-241
+0_topic/precision/experiment/qwen25-pp/dump/false/step4/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false.sh
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1864
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/experiment/qwen25-pp/tensor_load.py
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-38
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/cases/3_多机多卡/30_pr9500_shared_by_empty.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-127
+0_topic/precision/experiment/gemma-3-pr6469/process.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-182
+0_topic/precision/experiment/qwen25-pp/dump/false/step12/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1728
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step0/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24205
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/cases/1_单机单卡/07_pr9036_routed_scaling_factor.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-91
+0_topic/precision/cases/3_多机多卡/32_issue12339_qwen_quant.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-125
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank0/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/cases/2_单机多卡/16_pr14081_async_sched_stream_sync.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-85
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false/step2/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/2_pr12183_non_contiguous_mooncake_pa.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-405
+0_topic/precision/experiment/qwen25-pp/dump/true/step10/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1
+0_topic/precision/cases/1_单机单卡/13_issue45704_cpu_offload_store_race.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-85
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank0/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank1/dump.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-24374
+0_topic/precision/cases/3_多机多卡/24_pr12359_pd_reformat_tp_race.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-105
+0_topic/precision/cases/3_多机多卡/29_issue11127_mtp_acceptance_drop.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-132
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/9_issue10569_mooncake_hybrid_connector_fail.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-321
+0_topic/precision/3_pr11886_total_kv_heads_transfer.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-378
+0_topic/precision/experiment/qwen25-pp/dump/false/step1/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1864
+0_topic/precision/experiment/qwen25-pp/dump/false/step10/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/0_kvcache.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1298
+0_topic/precision/5_pr9500_shared_by_empty.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-313
+0_topic/precision/experiment/glm52-w4a8c8/precision_debug_定位过程报告.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-156
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank0/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-427
+0_topic/precision/10_issue10253_swa_stale_nan.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-320
+0_topic/precision/cases/3_多机多卡/28_pr12183_non_contiguous_pa.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-132
+0_topic/precision/cases/3_多机多卡/26_pr8540_tp_unequal_mtp_kv.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-120
+0_topic/precision/experiment/qwen25-pp/dump/false/step11/rank1/construct.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-460
+0_topic/precision/cases/1_单机单卡/01_issue41277_dynamic_ntk_rope.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-91
+0_topic/precision/experiment/qwen25-pp/dump/false/step3/rank1/stack.json
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-1806
+0_topic/precision/6_pr47791_5d_kv_postprocess_layout.md
+  s_ed2b00a13ef70d::t_3945d074c31a0d 1-308
+0_topic/precision/experiment/qwen25-pp/dump/false/step6/rank1/dump.json
+  s_ed2b00a13ef70d::t_b81871205248c5 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank0/dump.json
+  s_ed2b00a13ef70d::t_eba55cb7f67231 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank0/stack.json
+  s_ed2b00a13ef70d::t_ceea919a0016fe 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank1/construct.json
+  s_ed2b00a13ef70d::t_aa1e3960066087 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank1/dump.json
+  s_ed2b00a13ef70d::t_48f933c04855f4 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step7/rank1/stack.json
+  s_ed2b00a13ef70d::t_caff63fafa0b44 1-1806
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank0/construct.json
+  s_ed2b00a13ef70d::t_10ae539d0f03e6 1-427
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank0/dump.json
+  s_ed2b00a13ef70d::t_37107c00f04208 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank0/stack.json
+  s_ed2b00a13ef70d::t_b6cea147f65f60 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank1/construct.json
+  s_ed2b00a13ef70d::t_e9ba48408ec493 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank1/dump.json
+  s_ed2b00a13ef70d::t_4740fb87d0ce97 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step8/rank1/stack.json
+  s_ed2b00a13ef70d::t_5d4de41a064893 1-1806
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank0/construct.json
+  s_ed2b00a13ef70d::t_31c321993bb5ba 1-427
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank0/dump.json
+  s_ed2b00a13ef70d::t_b973cd74fe8454 1-23429
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank0/stack.json
+  s_ed2b00a13ef70d::t_1825da892f1038 1-1644
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank1/construct.json
+  s_ed2b00a13ef70d::t_fdec534dc8a4e7 1-460
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank1/dump.json
+  s_ed2b00a13ef70d::t_ecfcda2db43549 1-24374
+0_topic/precision/experiment/qwen25-pp/dump/false/step9/rank1/stack.json
+  s_ed2b00a13ef70d::t_21769afe9f15ee 1-1806
+0_topic/precision/experiment/qwen25-pp/dump/true/step0/rank0/construct.json
+  s_ed2b00a13ef70d::t_9af854c2231113 1-859
+0_topic/precision/experiment/qwen25-pp/dump/true/step0/rank0/dump.json
+  s_ed2b00a13ef70d::t_980c25f69d8a68 1-46478
+0_topic/precision/experiment/qwen25-pp/dump/true/step0/rank0/stack.json
+  s_ed2b00a13ef70d::t_97d68d6994c00d 1-2689
+0_topic/precision/experiment/qwen25-pp/dump/true/step1/rank0/construct.json
+  s_ed2b00a13ef70d::t_3075ac53459a28 1-854
+"0_topic/precision/experiment/qwen25-pp/dump/true/step1/rank0/dump copy.json"
+  s_ed2b00a13ef70d::t_173b9917623940 1-23252
+0_topic/precision/experiment/qwen25-pp/dump/true/step1/rank0/dump.json
+  s_ed2b00a13ef70d::t_4982a673b82386 1-46814
+0_topic/precision/experiment/qwen25-pp/dump/true/step1/rank0/stack.json
+  s_ed2b00a13ef70d::t_129e835ab9b9ea 1-2689
+0_topic/precision/experiment/qwen25-pp/dump/true/step2/rank0/construct.json
+  s_ed2b00a13ef70d::t_4ba8d02d20e3d2 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step2/rank0/dump.json
+  s_ed2b00a13ef70d::t_1f5d4482e4b506 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step2/rank0/stack.json
+  s_ed2b00a13ef70d::t_97e4348a7b852f 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step3/rank0/construct.json
+  s_ed2b00a13ef70d::t_32898f8a6178b2 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step3/rank0/dump.json
+  s_ed2b00a13ef70d::t_467e4b38308285 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step3/rank0/stack.json
+  s_ed2b00a13ef70d::t_e7ab5270387180 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step4/rank0/construct.json
+  s_ed2b00a13ef70d::t_1256b5963cd481 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step4/rank0/dump.json
+  s_ed2b00a13ef70d::t_9b722a718a0833 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step4/rank0/stack.json
+  s_ed2b00a13ef70d::t_a3b3480ddc41eb 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step5/rank0/construct.json
+  s_ed2b00a13ef70d::t_64907d8f8c9c96 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step5/rank0/dump.json
+  s_ed2b00a13ef70d::t_b290edf991db3c 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step5/rank0/stack.json
+  s_ed2b00a13ef70d::t_37fa4de24e811b 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step6/rank0/construct.json
+  s_ed2b00a13ef70d::t_72bfc35ac0624c 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step6/rank0/dump.json
+  s_ed2b00a13ef70d::t_aa7f25e451d374 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step6/rank0/stack.json
+  s_ed2b00a13ef70d::t_4ef7f06a99c5ae 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step7/rank0/construct.json
+  s_ed2b00a13ef70d::t_fbe75ae7c62e1f 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step7/rank0/dump.json
+  s_ed2b00a13ef70d::t_5ec663bbbc387f 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step7/rank0/stack.json
+  s_ed2b00a13ef70d::t_9c1159e3217489 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step8/rank0/construct.json
+  s_ed2b00a13ef70d::t_a3f4a041bc1ba1 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step8/rank0/dump.json
+  s_ed2b00a13ef70d::t_8d6c0121516051 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step8/rank0/stack.json
+  s_ed2b00a13ef70d::t_c2ab9e8e3c01df 1-2613
+0_topic/precision/experiment/qwen25-pp/dump/true/step9/rank0/construct.json
+  s_ed2b00a13ef70d::t_c577447e17f195 1-853
+0_topic/precision/experiment/qwen25-pp/dump/true/step9/rank0/dump.json
+  s_ed2b00a13ef70d::t_8d34b4487f2b87 1-46815
+0_topic/precision/experiment/qwen25-pp/dump/true/step9/rank0/stack.json
+  s_ed2b00a13ef70d::t_232fec16bb579d 1-2613
+0_topic/precision/experiment/qwen25-pp/process.md
+  s_ed2b00a13ef70d::t_5af299019c6e1b 1-235
+0_topic/precision/experiment/qwen25-pp/tensor_diff.py
+  s_ed2b00a13ef70d::t_acd6ef81915693 1-103
+0_topic/precision/skill/README.md
+  s_ed2b00a13ef70d::t_840209ea6a21c8 1-56
+0_topic/precision/skill/install.ps1
+  s_ed2b00a13ef70d::t_0a7a0bb8d9b5a4 1-29
+0_topic/precision/skill/vllm-precision-tracker/SKILL.md
+  s_ed2b00a13ef70d::t_33996e118ab816 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a21a999e281f5c1b58e4db312689940a00920a41",
+  "prompts": {},
+  "sessions": {
+    "s_ed2b00a13ef70d": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-11d5329c-3647-46ce-9141-9a52a4a7d01d",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
