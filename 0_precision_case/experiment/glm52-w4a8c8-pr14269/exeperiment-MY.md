@@ -9,6 +9,8 @@
 
 ---
 
+修复pr：https://github.com/vllm-project/vllm-ascend/pull/14269
+
 ## 1. 问题现象
 ```
 export OMP_PROC_BIND=false
