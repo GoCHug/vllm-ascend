@@ -1,0 +1,55 @@
+0_precision_case/experiment/gemma-3-pr6469/6469.patch
+  s_3cb1d60bb34a37::t_8b104fd3bb85a9 1-34
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/config.json
+  s_be264a94251bf9::t_f677fe310efe15 1-7
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step0/rank0/construct.json
+  s_be264a94251bf9::t_2ac0a75d6c37de 1-1624
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step0/rank0/dump.json
+  s_be264a94251bf9::t_94739c86bc4060 1-73829
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step0/rank0/stack.json
+  s_be264a94251bf9::t_a5faf181800954 1-3097
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step1/rank0/construct.json
+  s_be264a94251bf9::t_690ed21d0a7f37 1-1653
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step1/rank0/dump.json
+  s_be264a94251bf9::t_edeabd7717ca09 1-72787
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_bug/step1/rank0/stack.json
+  s_be264a94251bf9::t_c911047bfcc7ad 1-3114
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step0/rank0/construct.json
+  s_be264a94251bf9::t_5e1a14ac03b098 1-1673
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step0/rank0/dump.json
+  s_be264a94251bf9::t_e026b89126241b 1-76069
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step0/rank0/stack.json
+  s_be264a94251bf9::t_38b3e4609199fc 1-3392
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step1/rank0/construct.json
+  s_be264a94251bf9::t_6da9c90c95fdbb 1-1729
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step1/rank0/dump.json
+  s_be264a94251bf9::t_4adaa3649213ca 1-76920
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/dump_golden/step1/rank0/stack.json
+  s_be264a94251bf9::t_febd4a2767ba91 1-3412
+0_precision_case/experiment/gemma-3-pr6469/dumpdata/output/compare_result_20261209080802.csv
+  s_be264a94251bf9::t_92d815b2d2fa51 1-5720
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cca1507d7484de3a3a3442290c6f884a0bc04982",
+  "prompts": {},
+  "sessions": {
+    "s_3cb1d60bb34a37": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-09526072-931b-45a8-94fa-3511d6555b73",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    },
+    "s_be264a94251bf9": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-66243a05-304d-4283-a463-cc54e94187a2",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
