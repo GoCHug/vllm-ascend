@@ -1,0 +1,34 @@
+From 059c89f4ab15d6e8a61e916d156e8c0c90e856e6 Mon Sep 17 00:00:00 2001
+From: acat-rw <892882856@qq.com>
+Date: Sun, 1 Feb 2026 10:46:41 +0000
+Subject: [PATCH] Fix the incorrect use of the output parameter in
+ _forward_fia_slidingwindow
+
+Signed-off-by: acat-rw <892882856@qq.com>
+---
+ vllm_ascend/attention/attention_v1.py | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/vllm_ascend/attention/attention_v1.py b/vllm_ascend/attention/attention_v1.py
+index 768b908224a3..f945c9880ddd 100644
+--- a/vllm_ascend/attention/attention_v1.py
++++ b/vllm_ascend/attention/attention_v1.py
+@@ -725,7 +725,7 @@ def _forward_fia_slidingwindow(self, query: torch.Tensor, attn_metadata: AscendM
+             key = self.key_cache.flatten(2, 3).contiguous()
+             value = self.value_cache.flatten(2, 3).contiguous()
+ 
+-        output, _ = torch_npu.npu_fused_infer_attention_score(
++        attn_output, _ = torch_npu.npu_fused_infer_attention_score(
+             query,
+             key,
+             value,
+@@ -740,7 +740,8 @@ def _forward_fia_slidingwindow(self, query: torch.Tensor, attn_metadata: AscendM
+             actual_seq_lengths_kv=attn_metadata.seq_lens,
+         )
+ 
+-        output = output.view(batch_size, self.num_heads, self.head_size)
++        attn_output = attn_output.view(batch_size, self.num_heads, self.head_size)
++        output[:batch_size] = attn_output[:batch_size]
+         return output
+ 
+     def forward_fused_infer_attention(
