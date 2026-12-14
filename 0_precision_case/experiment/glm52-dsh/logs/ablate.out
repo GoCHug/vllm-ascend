@@ -1,0 +1,28 @@
+[build] force-recompile torch_binding.cpp (rm .o)
+[build] ok obj_mtime=2026-12-12 09:46:50
+[link]
+[link] ok -> 9d9e4aa9467a470ac8f300886679db2b
+[deploy]
+[deploy] installed md5=9d9e4aa9467a470ac8f300886679db2b
+[deploy] BMT_MODE strings count=0
+[09:46:53] === 基线（三特性全开）
+ROUND abl_all: req1=content='!!!!!!!!!!'
+ROUND abl_all: JUDGE=BAD
+[09:50:27] === 关 c8（dsa_cp+FC1 开）
+ROUND abl_noc8: SERVE FAILED
+(EngineCore pid=245280) ERROR 12-12 09:53:42 [core.py:1195]   File "/vllm-workspace/vllm/vllm/v1/core/kv_cache_utils.py", line 2052, in get_kv_cache_configs
+(EngineCore pid=245280) ERROR 12-12 09:53:42 [core.py:1195]     _check_enough_kv_cache_memory(
+(EngineCore pid=245280) ERROR 12-12 09:53:42 [core.py:1195]   File "/vllm-workspace/vllm/vllm/v1/core/kv_cache_utils.py", line 740, in _check_enough_kv_cache_memory
+(EngineCore pid=245280) ERROR 12-12 09:53:42 [core.py:1195]     raise ValueError(
+(EngineCore pid=245280) ERROR 12-12 09:53:42 [core.py:1195] ValueError: To serve at least one request with the model's max seq len (16384), (1.45 GiB KV cache is needed, which is larger than the available KV cache memory (1.28 GiB). Based on the available memory, the estimated maximum model length is 14464. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+[09:53:53] === 关 dsa_cp（c8+FC1 开）
+ROUND abl_nocp: req1=content='1.  **识别核心问题：** 用户'
+ROUND abl_nocp: JUDGE=OK
+[09:57:36] === 关 FC1（c8+dsa_cp 开）
+ROUND abl_nofc: SERVE FAILED
+(Worker_TP4_EP4 pid=261126) ERROR 12-12 09:59:34 [multiproc_executor.py:888]     if not enable_dsa_cp():
+(Worker_TP4_EP4 pid=261126) ERROR 12-12 09:59:34 [multiproc_executor.py:888]            ^^^^^^^^^^^^^^^
+(Worker_TP4_EP4 pid=261126) ERROR 12-12 09:59:34 [multiproc_executor.py:888]   File "/vllm-workspace/vllm-ascend/vllm_ascend/utils.py", line 1532, in enable_dsa_cp
+(Worker_TP4_EP4 pid=261126) ERROR 12-12 09:59:34 [multiproc_executor.py:888]     raise ValueError(
+(Worker_TP4_EP4 pid=261126) ERROR 12-12 09:59:34 [multiproc_executor.py:888] ValueError: DSA CP requires SP to be enabled. Please enable SP(set VLLM_ASCEND_ENABLE_FLASHCOMM1=1) to use DSA CP.
+[09:59:43] ABLATE_DONE

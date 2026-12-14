@@ -1,0 +1,41 @@
+--- /a3_inference/itask/workdir/gch02599191/glm52ds/tiling.h.orig	2026-12-11 16:01:13.440736887 +0000
++++ /vllm-workspace/vllm-ascend/csrc/batch_matmul_transpose/op_host/batch_matmul_transpose.h	2026-12-11 16:18:46.724523892 +0000
+@@ -1,4 +1,6 @@
+ #include <iostream>
++#include <vector>
++#include <cstdlib>
+ #include <string>
+ #include "acl/acl.h"
+ #include "kernel_tiling/kernel_tiling.h"
+@@ -7,6 +9,14 @@
+ #include "common_tiling.h"
+ 
+ 
++namespace vllm_ascend {
++inline std::vector<unsigned char> &bmt_host_tiling()
++{
++    static thread_local std::vector<unsigned char> v;
++    return v;
++}
++}  // namespace vllm_ascend
++
+ namespace bmm_trans {
+ using namespace pp_matmul;
+ 
+@@ -105,9 +115,14 @@
+     uint32_t tilingSize = sizeof(pp_matmul::PpMatmulTilingData);
+     static auto global_tiling_data = at::empty(
+         {tilingSize * MAX_CAPTURE_NUM}, at::TensorOptions().dtype(at::kByte).device(tensor_a.options().device()));
++    vllm_ascend::bmt_host_tiling().assign(reinterpret_cast<unsigned char *>(&matmulTilingData),
++                                         reinterpret_cast<unsigned char *>(&matmulTilingData) + tilingSize);
++    const bool async_tiling = (std::getenv("BMT_ASYNC_TILING") != nullptr);
+     if (batchIdx >= 0 && batchIdx < MAX_CAPTURE_NUM) {
+-        aclrtMemcpy(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, &matmulTilingData,
+-                    tilingSize, ACL_MEMCPY_HOST_TO_DEVICE);
++        if (!async_tiling) {
++            aclrtMemcpy(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize,
++                        &matmulTilingData, tilingSize, ACL_MEMCPY_HOST_TO_DEVICE);
++        }
+     } else {
+         // Handle the case where batchIdx is out of range
+         TORCH_CHECK(false, "batchIdx is out of range: ", batchIdx);

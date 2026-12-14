@@ -1,0 +1,41 @@
+--- /tmp/t_orig.h	2026-12-10 11:13:12.443871025 +0000
++++ /vllm-workspace/vllm-ascend/csrc/batch_matmul_transpose/op_host/batch_matmul_transpose.h	2026-12-10 11:12:20.549899593 +0000
+@@ -103,17 +103,33 @@
+     // tiling
+     int32_t batchIdx = opShape.m - 1;
+     uint32_t tilingSize = sizeof(pp_matmul::PpMatmulTilingData);
+-    static auto global_tiling_data = at::empty(
+-        {tilingSize * MAX_CAPTURE_NUM}, at::TensorOptions().dtype(at::kByte).device(tensor_a.options().device()));
++    // NOTE(perf/bugfix): 设备侧 tiling buffer 必须放在 PyTorch 设备内存池之外。
++    // 原实现用 at::empty 从设备内存池申请常驻 buffer，但该内存在 worker 初始化
++    // （profiling、torch.npu.empty_cache()、CaMem 设备内存池管理）之后会被回收复用，
++    // 于是 kernel 真正执行时读到的 tiling 已经是别的 tensor 的数据（实测 dev 为 bf16 数据、
++    // host 为正确 tiling），首请求必然输出乱码，第二次请求起 tiling 每次重写才恢复正常。
++    // 这里改用 aclrtMalloc 直接申请进程内常驻的设备内存，生命周期与进程一致。
++    static void *global_tiling_gm = nullptr;
++    if (global_tiling_gm == nullptr) {
++        aclError malloc_ret = aclrtMalloc(&global_tiling_gm, static_cast<size_t>(tilingSize) * MAX_CAPTURE_NUM,
++                                          ACL_MEM_MALLOC_HUGE_FIRST);
++        TORCH_CHECK(malloc_ret == ACL_ERROR_NONE,
++                    "batch_matmul_transpose: aclrtMalloc tiling buffer failed, ret=",
++                    static_cast<int>(malloc_ret));
++    }
++    uint8_t *tiling_base = static_cast<uint8_t *>(global_tiling_gm);
+     if (batchIdx >= 0 && batchIdx < MAX_CAPTURE_NUM) {
+-        aclrtMemcpy(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, &matmulTilingData,
+-                    tilingSize, ACL_MEMCPY_HOST_TO_DEVICE);
++        aclError copy_ret = aclrtMemcpy(tiling_base + (tilingSize * batchIdx), tilingSize, &matmulTilingData,
++                                        tilingSize, ACL_MEMCPY_HOST_TO_DEVICE);
++        TORCH_CHECK(copy_ret == ACL_ERROR_NONE,
++                    "batch_matmul_transpose: aclrtMemcpy tiling data failed, ret=",
++                    static_cast<int>(copy_ret));
+     } else {
+         // Handle the case where batchIdx is out of range
+         TORCH_CHECK(false, "batchIdx is out of range: ", batchIdx);
+     }
+     at::Tensor tiling_tensor =
+-        at::from_blob(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, at::kByte);
++        at::from_blob(tiling_base + (tilingSize * batchIdx), tilingSize, at::kByte);
+ 
+     return std::make_tuple(tiling_tensor, block_dim);
+ 

@@ -1,0 +1,41 @@
+--- /a3_inference/itask/workdir/gch02599191/glm52ds/tiling.h.orig	2026-12-10 08:25:42.774305478 +0000
++++ /vllm-workspace/vllm-ascend/csrc/batch_matmul_transpose/op_host/batch_matmul_transpose.h	2026-12-10 18:04:18.536675713 +0000
+@@ -1,4 +1,6 @@
+ #include <iostream>
++#include <vector>
++#include <cstring>
+ #include <string>
+ #include "acl/acl.h"
+ #include "kernel_tiling/kernel_tiling.h"
+@@ -103,17 +105,27 @@
+     // tiling
+     int32_t batchIdx = opShape.m - 1;
+     uint32_t tilingSize = sizeof(pp_matmul::PpMatmulTilingData);
++    // 方案 C：设备 buffer 仍在 PyTorch 池内（static 常驻），但写入改为
++    // "入队的流内异步 H2D（copy_）"，与其它算子任务同队列 FIFO 排序，
++    // 从而保证"别人对我们的陈旧写"一定发生在我们这次 tiling 写之前。
+     static auto global_tiling_data = at::empty(
+         {tilingSize * MAX_CAPTURE_NUM}, at::TensorOptions().dtype(at::kByte).device(tensor_a.options().device()));
++    // host 侧源数据必须常驻：异步拷贝完成前不能被回收
++    static std::vector<uint8_t> host_tiling_slots;
++    if (host_tiling_slots.empty()) {
++        host_tiling_slots.resize(static_cast<size_t>(tilingSize) * MAX_CAPTURE_NUM, 0);
++    }
+     if (batchIdx >= 0 && batchIdx < MAX_CAPTURE_NUM) {
+-        aclrtMemcpy(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, &matmulTilingData,
+-                    tilingSize, ACL_MEMCPY_HOST_TO_DEVICE);
++        const size_t off = static_cast<size_t>(tilingSize) * batchIdx;
++        std::memcpy(host_tiling_slots.data() + off, &matmulTilingData, tilingSize);
++        auto dev_slot = global_tiling_data.narrow(0, static_cast<int64_t>(off), static_cast<int64_t>(tilingSize));
++        dev_slot.copy_(at::from_blob(host_tiling_slots.data() + off, {static_cast<int64_t>(tilingSize)}, at::kByte));
+     } else {
+         // Handle the case where batchIdx is out of range
+         TORCH_CHECK(false, "batchIdx is out of range: ", batchIdx);
+     }
+-    at::Tensor tiling_tensor =
+-        at::from_blob(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, at::kByte);
++    at::Tensor tiling_tensor = at::from_blob(
++        global_tiling_data.data_ptr<uint8_t>() + (tilingSize * batchIdx), tilingSize, at::kByte);
+ 
+     return std::make_tuple(tiling_tensor, block_dim);
+ 

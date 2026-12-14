@@ -1,0 +1,33 @@
+--- /a3_inference/itask/workdir/gch02599191/glm52ds/adapter_orig.h.bak	2026-12-10 07:37:44.725082969 +0000
++++ /a3_inference/itask/workdir/gch02599191/glm52ds/variants/adapter_v2_final.h	1970-01-01 00:00:00.000000000 +0000
+@@ -36,19 +36,20 @@
+     void *gm_c = tensor_c.data_ptr();
+     void *gm_tiling_data = tiling_tensor.data_ptr();
+ 
+-    aclrtStream stream = c10_npu::getCurrentNPUStream().stream();
+-    at_npu::native::OpCommand cmd;
+-    cmd.Name("batch_matmul_transpose");
+-
+-    cmd.SetCustomHandler([stream, gm_a, gm_b, gm_c, gm_tiling_data,
+-                          block_dim]() -> int {
++    // TaskQueue 底层接入（AscendC kernel launch 场景，见 torch_npu 开发者文档
++    // 《底层接入：RunOpApiV2》）：
++    //   1) 用 .stream(false) 取流：.stream()/.stream(true) 会清空 TaskQueue，打断异步下发流水线；
++    //   2) lambda 一律值捕获，张量只传裸指针（lambda 在下发线程执行，生命周期晚于主线程）；
++    //   3) 通过 RunOpApiV2 以 EXECUTE_OPAPI 任务入队，不再导出 ExecuteParas。
++    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(false);
++    auto acl_call = [=]() -> int {
+         batch_matmul_transpose_impl(stream, gm_a, gm_b, gm_c, gm_tiling_data,
+                             block_dim);
+         return 0;
+-    });
+-    cmd.Run();
++    };
++    at_npu::native::OpCommand::RunOpApiV2("batch_matmul_transpose", acl_call, false);
+     return;
+ }
+ 
+ }
+-#endif
+\ No newline at end of file
++#endif

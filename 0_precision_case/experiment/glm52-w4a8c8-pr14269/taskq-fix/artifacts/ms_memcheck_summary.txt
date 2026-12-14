@@ -1,0 +1,9 @@
+# mssanitizer memcheck 摘要（原日志 33MB 已删）
+统计: 3008 次检查
+错误行:
+尾部:
+[mssanitizer] Warning:Register VECTOR_MASK_0 was not reset to default in block aiv(0) on kernel ReduceAny_4f12aca806ed482b082e86983ec4bb6f_high_performance_100400_mix_aiv. Expected default value is (18446744073709551615), but current value is (1)
+
+[mssanitizer] Warning:Register VECTOR_MASK_1 was not reset to default in block aiv(0) on kernel ReduceAny_4f12aca806ed482b082e86983ec4bb6f_high_performance_100400_mix_aiv. Expected default value is (18446744073709551615), but current value is (0)
+
+[mssanitizer] Sanitizer finished on kernel ReduceAny_4f12aca806ed482b082e86983ec4bb6f_high_performance_100400. See all detected errors above.

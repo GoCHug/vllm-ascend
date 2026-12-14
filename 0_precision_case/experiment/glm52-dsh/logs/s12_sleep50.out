@@ -1,0 +1,32 @@
+===== ROUND s12_sleep50 start 17:08:22 =====
+[kill_all] remaining procs: 0
+0
+++ dirname /a3_inference/itask/workdir/glm52dsh/run_serve.sh
++ source /a3_inference/itask/workdir/glm52dsh/00_common.sh
+++ export WORKDIR=/a3_inference/itask/workdir/glm52dsh
+++ WORKDIR=/a3_inference/itask/workdir/glm52dsh
+++ export MODEL=/home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model
+++ MODEL=/home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model
+++ export $'OK_SIG=\350\257\206\345\210\253\346\240\270\345\277\203'
+++ OK_SIG=$'\350\257\206\345\210\253\346\240\270\345\277\203'
+++ export LOG=/a3_inference/itask/workdir/glm52dsh/serve_s12_sleep50.log
+++ LOG=/a3_inference/itask/workdir/glm52dsh/serve_s12_sleep50.log
++ LOG=/a3_inference/itask/workdir/glm52dsh/serve_s12_sleep50.log
++ shift
++ export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
++ VLLM_ASCEND_ENABLE_FLASHCOMM1=1
++ export TASK_QUEUE_ENABLE=1
++ TASK_QUEUE_ENABLE=1
++ for kv in "$@"
++ export DSH_SLEEP_MS=50
++ DSH_SLEEP_MS=50
++ echo 'serve pid=462885'
+serve pid=462885
++ vllm serve /home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model --max_model_len 16384 --max-num-seqs 1 --tensor-parallel-size 8 --enable-expert-parallel --quantization ascend --enforce-eager --additional-config '{"enable_dsa_cp":true, "enable_sparse_sfa_c8": true}'
+[wait_ready] READY after 195s
+ROUND s12_sleep50: req1=content='!!!!!!!!!!'
+ROUND s12_sleep50: req2=content='1.  **识别核心实体与问题：'
+ROUND s12_sleep50: JUDGE=BAD
+[kill_all] remaining procs: 0
+0
+===== ROUND s12_sleep50 end 17:13:19 =====

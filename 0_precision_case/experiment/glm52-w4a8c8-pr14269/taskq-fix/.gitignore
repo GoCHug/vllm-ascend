@@ -1,0 +1,4 @@
+# profiling 原始数据体积过大（单 rank 700MB+），不入库
+profiling/prof_*/
+profiling/*.tar.gz
+profiling/*.tar.gz.part*

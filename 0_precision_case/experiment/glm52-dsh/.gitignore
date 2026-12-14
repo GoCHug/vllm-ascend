@@ -1,0 +1,6 @@
+# profiling 原始数据体积过大（单 rank 700MB+），不入库；采集命令见 profiling/README.md
+profiling/prof_*/
+profiling/*.tar.gz
+profiling/*.tar.gz.part*
+# 大体积日志/快照（如需保留请单独压缩）
+*.pickle.bak

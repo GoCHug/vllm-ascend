@@ -1,0 +1,26 @@
+# 建议补丁（未应用、未验证）：mla_preprocess 的 tiling 与 batch_matmul_transpose 同款反模式
+#   - static at::empty 池内常驻 tiling buffer
+#   - host 同步 aclrtMemcpy 写入
+# 按"方案 C"改成入队的流内异步 H2D；应用后需重新构建并做冷启动验证。
+--- a/csrc/mla_preprocess/op_host/mla_preprocess.h
++++ b/csrc/mla_preprocess/op_host/mla_preprocess.h
+@@
+     static auto global_tiling_data =
+         at::empty({tilingSize * MAX_SUPPORT_TOKEN_NUMS},
+                   at::TensorOptions().dtype(at::kByte).device(hiddenState.options().device()));
++    // host 侧源数据必须常驻：异步拷贝完成前不能被回收
++    static std::vector<uint8_t> host_tiling_slots;
++    if (host_tiling_slots.empty()) {
++        host_tiling_slots.resize(static_cast<size_t>(tilingSize) * MAX_SUPPORT_TOKEN_NUMS, 0);
++    }
+     if (bIndex >= 0 && bIndex < MAX_SUPPORT_TOKEN_NUMS) {
+-        aclrtMemcpy(global_tiling_data.data_ptr<uint8_t>() + (tilingSize * bIndex), tilingSize, &tilingData, tilingSize,
+-                    ACL_MEMCPY_HOST_TO_DEVICE);
++        const size_t off = static_cast<size_t>(tilingSize) * bIndex;
++        std::memcpy(host_tiling_slots.data() + off, &tilingData, tilingSize);
++        auto dev_slot = global_tiling_data.narrow(0, static_cast<int64_t>(off), static_cast<int64_t>(tilingSize));
++        dev_slot.copy_(at::from_blob(host_tiling_slots.data() + off, {static_cast<int64_t>(tilingSize)}, at::kByte));
+     } else {
+         // Handle the case where bIndex is out of range
+         TORCH_CHECK(false, "bIndex is out of range: ", bIndex);
+     }

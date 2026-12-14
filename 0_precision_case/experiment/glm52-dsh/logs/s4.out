@@ -1,0 +1,58 @@
+[07:54:09] === A) _record_memory_history（worker 内开启，第6次调用 dump）
+patched: memory history recorder
+===== ROUND s4_memhist start 07:54:09 =====
+[kill_all] remaining procs: 0
+0
+++ dirname /a3_inference/itask/workdir/glm52dsh/run_serve.sh
++ source /a3_inference/itask/workdir/glm52dsh/00_common.sh
+++ export WORKDIR=/a3_inference/itask/workdir/glm52dsh
+++ WORKDIR=/a3_inference/itask/workdir/glm52dsh
+++ export MODEL=/home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model
+++ MODEL=/home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model
+++ export $'OK_SIG=\350\257\206\345\210\253\346\240\270\345\277\203'
+++ OK_SIG=$'\350\257\206\345\210\253\346\240\270\345\277\203'
+++ export LOG=/a3_inference/itask/workdir/glm52dsh/serve_s4_memhist.log
+++ LOG=/a3_inference/itask/workdir/glm52dsh/serve_s4_memhist.log
++ LOG=/a3_inference/itask/workdir/glm52dsh/serve_s4_memhist.log
++ shift
++ export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
++ VLLM_ASCEND_ENABLE_FLASHCOMM1=1
++ export TASK_QUEUE_ENABLE=1
++ TASK_QUEUE_ENABLE=1
++ for kv in "$@"
++ export DSH_MEMHIST=1
++ DSH_MEMHIST=1
++ echo 'serve pid=99521'
+serve pid=99521
++ vllm serve /home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model --max_model_len 16384 --max-num-seqs 1 --tensor-parallel-size 8 --enable-expert-parallel --quantization ascend --enforce-eager --additional-config '{"enable_dsa_cp":true, "enable_sparse_sfa_c8": true}'
+[wait_ready] READY after 195s
+ROUND s4_memhist: req1=content='!!!!!!!!!!'
+ROUND s4_memhist: req2=content='1.  **识别核心实体与问题：'
+ROUND s4_memhist: JUDGE=BAD
+[kill_all] remaining procs: 0
+0
+===== ROUND s4_memhist end 07:57:59 =====
+749972 /a3_inference/itask/workdir/glm52dsh/artifacts/memhist.pickle
+[07:57:59] A done
+[07:57:59] === B) msmemscope（alloc/free/launch/access）
+[kill_all] remaining procs: 0
+0
+[wait_ready] READY after 400s
+[req1] content='!!!!!!!!!!'
+[kill_all] remaining procs: 0
+0
+dump=/a3_inference/itask/workdir/glm52dsh/ms_ms4/msmemscope_107447_20261212075847_ascend/device_0/dump/memscope_dump_20261212075848.csv rows=5222776
+[08:05:14] B done
+[08:05:14] === C) torch profiler + msprof export
+[kill_all] remaining procs: 0
+0
+[wait_ready] READY after 195s
+start_profile=200
+[req1] content='!!!!!!!!!!'
+stop_profile=200
+/a3_inference/itask/workdir/glm52dsh/00_common.sh: line 11: 116530 Killed                  vllm serve "$MODEL" --max_model_len 16384 --max-num-seqs 1 --tensor-parallel-size 8 --enable-expert-parallel --quantization ascend --enforce-eager --additional-config "{\"enable_dsa_cp\":true, \"enable_sparse_sfa_c8\": true}" --profiler-config "{\"profiler\":\"torch\",\"torch_profiler_dir\":\"$DIR\",\"torch_profiler_with_stack\":false,\"torch_profiler_with_memory\":true}" > "$W/serve_$TAG.log" 2>&1
+[kill_all] remaining procs: 0
+0
+prof dirs: 8
+[08:13:32] C done
+S4_DONE

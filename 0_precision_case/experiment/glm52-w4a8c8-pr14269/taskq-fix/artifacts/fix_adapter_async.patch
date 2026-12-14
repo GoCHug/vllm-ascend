@@ -1,0 +1,28 @@
+--- /a3_inference/itask/workdir/gch02599191/glm52ds/variants/adapter_v2_final.h	1970-01-01 00:00:00.000000000 +0000
++++ /vllm-workspace/vllm-ascend/csrc/batch_matmul_transpose/batch_matmul_transpose_torch_adpt.h	2026-12-11 16:18:46.724523892 +0000
+@@ -15,6 +15,7 @@
+  */
+ #ifndef BATCH_MATMUL_TRANSPOSE_TORCH_ADPT_H
+ #define BATCH_MATMUL_TRANSPOSE_TORCH_ADPT_H
++#include <vector>
+ #include "op_host/batch_matmul_transpose.h"
+ 
+ namespace vllm_ascend {
+@@ -42,7 +43,17 @@
+     //   2) lambda 一律值捕获，张量只传裸指针（lambda 在下发线程执行，生命周期晚于主线程）；
+     //   3) 通过 RunOpApiV2 以 EXECUTE_OPAPI 任务入队，不再导出 ExecuteParas。
+     aclrtStream stream = c10_npu::getCurrentNPUStream().stream(false);
++    // 方案 C：把 tiling 字节捕获进任务，在【队列消费线程】里以流内异步拷贝写入设备，
++    // 这样这次写与其它已提交工作（例如 torch.cat 的 kernel）在同一 stream 上按序执行。
++    std::vector<unsigned char> host_tiling = vllm_ascend::bmt_host_tiling();
+     auto acl_call = [=]() -> int {
++        if (!host_tiling.empty()) {
++            aclError cr = aclrtMemcpyAsync(gm_tiling_data, host_tiling.size(), host_tiling.data(),
++                                           host_tiling.size(), ACL_MEMCPY_HOST_TO_DEVICE, stream);
++            if (cr != ACL_ERROR_NONE) {
++                return static_cast<int>(cr);
++            }
++        }
+         batch_matmul_transpose_impl(stream, gm_a, gm_b, gm_c, gm_tiling_data,
+                             block_dim);
+         return 0;

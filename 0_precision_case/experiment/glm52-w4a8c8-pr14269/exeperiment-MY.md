@@ -1,22 +1,45 @@
-# vLLM-Ascend 首请求乱码问题定位报告（hw_6 / GLM-5.2-W4A8C8）
+# 实验目的
 
-- 日期：2026-09-16（定稿）
-- 环境：itask pod `hw_6`，8 × 910B2C（64C / 800G / 8 卡），镜像 `hcr.meta-wulan01.hw-wulan.local/antsys/vllm:v0.23.0-openeuler-20260819150428`
-- 代码：vLLM 0.23.0，vllm-ascend commit `5cb98caaa`，editable 安装于容器内 `/vllm-workspace/vllm-ascend`
-- 模型：`modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657`（391G，w4a8c8 量化）
-- 启动配置：`start.sh` 原样（TP8 / DCP8 / enforce-eager / seed 1024 / `enable_sparse_sfa_c8: true`）
-- 日志总目录：本地 `./precision_debug/`（与容器内 `/root/precision_debug/` 一致），原始代码备份与 md5 见 `precision_debug/backup_orig/`
+针对特性开关引入的精度问题，熟悉精度问题常规排查方法。
 
----
+本实验背景为GLM-5.2-W4A8C8 使用 v0.23.0 版本镜像启动服务后，存在精度问题，第一次 curl 请求返回乱码，第二次请求开始输出正常。
 
+# 环境准备
+
+环境：A2/A3 8卡
+镜像：hcr.meta-guian02.guian.hw-a3.local/antsys/vllm:v0.23.0-a3-openeuler-20260818163431_aarch64
+模型权重：hcr.meta-guian02.guian.hw-a3.local/aistudio/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657
+镜像中需安装msprobe，安装命令：pip install mindstudio-probe -i https://pypi.antfin-inc.com/simple/
 修复pr：https://github.com/vllm-project/vllm-ascend/pull/14269
 
-## 1. 问题现象
+容器工作路径：/a3_inference/itask/workdir/gch02599191/glm52
+
+## 0.23.0
+https://linkex.alipay.com/project/166200011/pipeline/699550093?tenant_path=alipay&jobId=2070750283
+
+```bash
+itask create --name ga323 \
+--image hcr.meta-guian02.guian.hw-a3.local/antsys/vllm:v0.23.0-a3-openeuler-20260818163431_aarch64 \
+--model hcr.meta-guian02.guian.hw-a3.local/aistudio/modelhub_63200010_glm-5.2-w4a8c8:135400046_20260720103657 \
+--8card \
+-t a3
 ```
+
+```bash
+# 本地 → 容器
+itask cp /Users/wushanglun/Desktop/vllmgch/vllm-ascend/0_precision_case/experiment/glm52-w4a8c8-pr14269/14269.patch ga3:/a3_inference/itask/workdir/gch02599191/14269.patch
+```
+
+# 实验步骤
+
+## 步骤1：异常场景和标杆场景
+
+问题场景
+
+```bash
 export OMP_PROC_BIND=false
 export OMP_NUM_THREADS=10
 export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-# export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
 export HCCL_BUFFSIZE=1024
 export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
 export TASK_QUEUE_ENABLE=1
@@ -25,7 +48,7 @@ export HCCL_OP_EXPANSION_MODE="AIV"
 vllm serve /home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-135400046_20260720103657/model \
     --max_model_len 16384 \
     --max-num-batched-tokens 1024 \
-    --served-model-name glm52 \
+    --served-model-name auto \
     --gpu-memory-utilization 0.95 \
     --max-num-seqs 1 \
     --data-parallel-size 1 \
@@ -33,14 +56,32 @@ vllm serve /home/admin/model-csi/models/modelhub_63200010_glm-5-2-w4a8c8-1354000
     --enable-expert-parallel \
     --prefill-context-parallel-size 1 \
     --decode-context-parallel-size 8 \
-    --port 8800 \
+    --port 8000 \
     --quantization ascend \
     --enforce-eager \
     --seed 1024 \
     --additional-config '{"fuse_muls_add": true, "enable_dsa_cp":true, "enable_sparse_sfa_c8": true, "enable_sparse_li_c8": true}' > ./glm.log 2>&1 &
 ```
 
-服务启动后，**第一次** `curl /v1/chat/completions`（"你好"，max_tokens=5）返回乱码 token；从第二次请求开始输出恢复正常。
+服务启动后，第一次 curl 请求返回乱码，第二次请求开始输出正常。
+
+```bash
+# curl 请求
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+  "model": "auto",
+  "messages": [
+      {
+      "role": "user",
+      "content": "中国首都是哪里"
+      }
+  ],
+  "max_tokens": 10,
+  "temperature": 0
+  }'
+```
+
 
 ```
 curl -H "Accept: application/json" -H "Content-type: application/json" -X POST -d '{
