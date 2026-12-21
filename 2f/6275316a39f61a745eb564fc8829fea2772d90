@@ -1,0 +1,22 @@
+.gitignore
+  s_bb709dd82c2b08::t_146be26bd26cad 243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "2f6275316a39f61a745eb564fc8829fea2772d90",
+  "prompts": {},
+  "sessions": {
+    "s_bb709dd82c2b08": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0e863980-f8b4-4298-a408-0e906126a6ab",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "123 <123>"
+    }
+  },
+  "trace_turns": {
+    "t_146be26bd26cad": 4
+  }
+}
