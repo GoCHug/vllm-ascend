@@ -1,0 +1,41 @@
+.gitignore
+  s_bb709dd82c2b08::t_611cb477a5fbd9 242-243
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/README.md
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-127
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/analysis_tiling.py
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-622
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/build.sh
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-21
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/exemperiment.md
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-467
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/cmd.sh
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-9
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/run.sh
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-27
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/platform_probe.cpp
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-135
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/core_mem_query/run.sh
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-11
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/hc_pre_profile/hc_pre_run.py
+  s_bb709dd82c2b08::t_ad81d7ca10a33f 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "fb81c06499299e9000240d4187447831d6fcecab",
+  "prompts": {},
+  "sessions": {
+    "s_bb709dd82c2b08": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0e863980-f8b4-4298-a408-0e906126a6ab",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "123 <123>"
+    }
+  },
+  "trace_turns": {
+    "t_611cb477a5fbd9": 3,
+    "t_ad81d7ca10a33f": 3
+  }
+}
