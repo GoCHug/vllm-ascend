@@ -1,0 +1,41 @@
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/images/hc_pre_part2_core_split.svg
+  s_63f0d029385074::t_24ec23c034e6b2 155
+  s_63f0d029385074::t_7fdc9014ca6baa 146-147
+  s_63f0d029385074::t_9a75602bc0aa1c 145
+  s_63f0d029385074::t_57ca49cf168379 152-154
+  s_63f0d029385074::t_0a23da1feb021d 156-157
+.gitignore
+  s_bb709dd82c2b08::t_9d1f8a2f107058 242-243
+vllm_ascend/models/deepseek_v4/dsv4_docs/mhc/0_mhc.md
+  s_63f0d029385074::t_61168e864a4227 803
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "a1295a2abbb1dc9c4271c874ac83441b7488f053",
+  "prompts": {},
+  "sessions": {
+    "s_63f0d029385074": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-6678eb7b-663a-47e3-a811-dfb3d9fbd582",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "123 <123>"
+    },
+    "s_bb709dd82c2b08": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0e863980-f8b4-4298-a408-0e906126a6ab",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "123 <123>"
+    }
+  },
+  "trace_turns": {
+    "t_24ec23c034e6b2": 5,
+    "t_61168e864a4227": 3,
+    "t_716adf835fc952": 2,
+    "t_9d1f8a2f107058": 1
+  }
+}
