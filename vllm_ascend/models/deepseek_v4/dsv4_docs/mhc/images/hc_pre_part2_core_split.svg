@@ -1,144 +1,198 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680">
-<rect width="1200" height="680" fill="#ffffff"/>
-<text x="600" y="40" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a">Part 2 · 核间切分：48 个 AIV 分成 A 组 37 + B 组 11</text>
-<text x="600" y="68" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" fill="#64748b">key 0（bs = 2048 &gt; 32）：按 token 行切，K 不再分；两组都覆盖全部 2048 行，只是每核行数不同</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1340" height="900" viewBox="0 0 1340 900">
+<rect width="1340" height="900" fill="#ffffff"/>
 
-<text x="70" y="112" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">token 行 0 – 2047（两组各自完整覆盖）</text>
+<text x="670" y="44" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a">Part 2 · 核间切分：48 个 AIV 纵向分成 A 组 37 + B 组 11</text>
+<text x="670" y="74" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" fill="#64748b">key 0（bs = 2048 &gt; 32）：按 token 行切、K 不再分；两组各自完整覆盖 0–2047，纵向条带高度 ∝ 每核分到的行数</text>
 
-<line x1="210" y1="126" x2="1150" y2="126" stroke="#cbd5e1" stroke-width="1.4"/>
-<text x="210" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#94a3b8">0</text>
-<text x="1150" y="146" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#94a3b8">2047</text>
+<!-- 组标题 -->
+<text x="240" y="118" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="15" font-weight="700" fill="#5b21b6">A 组</text>
+<text x="240" y="139" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#6d28d9">37 核 · pre / post / y · 每核 56 行</text>
+<text x="490" y="118" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a3412">B 组</text>
+<text x="490" y="139" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#b45309">11 核 · comb · 每核 187 行</text>
 
-<text x="196" y="222" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#5b21b6">A 组</text>
-<text x="196" y="240" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#6d28d9">37 核 · pre / post / y</text>
+<!-- 纵轴：token 行 -->
+<line x1="132" y1="156" x2="132" y2="836" stroke="#cbd5e1" stroke-width="1.4"/>
+<line x1="132" y1="156" x2="144" y2="156" stroke="#cbd5e1" stroke-width="1.2"/>
+<line x1="132" y1="326" x2="144" y2="326" stroke="#cbd5e1" stroke-width="1.2"/>
+<line x1="132" y1="496" x2="144" y2="496" stroke="#cbd5e1" stroke-width="1.2"/>
+<line x1="132" y1="666" x2="144" y2="666" stroke="#cbd5e1" stroke-width="1.2"/>
+<line x1="132" y1="836" x2="144" y2="836" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="124" y="159" text-anchor="end" font-family="Arial, sans-serif" font-size="9.5" fill="#94a3b8">0</text>
+<text x="124" y="329" text-anchor="end" font-family="Arial, sans-serif" font-size="9.5" fill="#94a3b8">512</text>
+<text x="124" y="499" text-anchor="end" font-family="Arial, sans-serif" font-size="9.5" fill="#94a3b8">1024</text>
+<text x="124" y="669" text-anchor="end" font-family="Arial, sans-serif" font-size="9.5" fill="#94a3b8">1536</text>
+<text x="124" y="839" text-anchor="end" font-family="Arial, sans-serif" font-size="9.5" fill="#94a3b8">2047</text>
+<text x="52" y="496" text-anchor="middle" transform="rotate(-90 52 496)" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#64748b">token 行（0–2047）</text>
 
-<rect x="210" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="222" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">0</text>
-<rect x="235.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="247.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">1</text>
-<rect x="260.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="273" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">2</text>
-<rect x="286.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="298.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">3</text>
-<rect x="311.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="323.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">4</text>
-<rect x="337" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="349.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">5</text>
-<rect x="362.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="374.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">6</text>
-<rect x="387.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="400" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">7</text>
-<rect x="413.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="425.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">8</text>
-<rect x="438.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="450.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">9</text>
-<rect x="464" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="476.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">10</text>
-<rect x="489.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="501.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">11</text>
-<rect x="514.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="527" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">12</text>
-<rect x="540.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="552.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">13</text>
-<rect x="565.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="577.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">14</text>
-<rect x="591" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="603.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">15</text>
-<rect x="616.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="628.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">16</text>
-<rect x="641.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="654" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">17</text>
-<rect x="667.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="679.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">18</text>
-<rect x="692.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="704.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">19</text>
-<rect x="718" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="730.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">20</text>
-<rect x="743.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="755.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">21</text>
-<rect x="768.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="781" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">22</text>
-<rect x="794.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="806.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">23</text>
-<rect x="819.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="831.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">24</text>
-<rect x="845" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="857.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">25</text>
-<rect x="870.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="882.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">26</text>
-<rect x="895.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="908" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">27</text>
-<rect x="921.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="933.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">28</text>
-<rect x="946.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="958.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">29</text>
-<rect x="972" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="984.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">30</text>
-<rect x="997.4" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="1009.6" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">31</text>
-<rect x="1022.8" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="1035" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">32</text>
-<rect x="1048.2" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="1060.4" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">33</text>
-<rect x="1073.6" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="1085.8" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">34</text>
-<rect x="1099" y="188" width="24.4" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
-<text x="1111.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" fill="#5b21b6">35</text>
-<rect x="1124.4" y="188" width="25.6" height="56" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
-<text x="1137.2" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="700" fill="#5b21b6">36</text>
+<!-- 网格线 -->
+<line x1="150" y1="156" x2="580" y2="156" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="150" y1="326" x2="580" y2="326" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="150" y1="496" x2="580" y2="496" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="150" y1="666" x2="580" y2="666" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="150" y1="836" x2="580" y2="836" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
 
-<text x="210" y="264" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#6d28d9">rows 0–55</text>
-<text x="1150" y="264" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#5b21b6">末核 rows 2016–2047（32 行）</text>
+<!-- A 组 37 块（每块 56 行，末块 32 行） -->
+<rect x="150" y="156.00" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="168.20" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 0</text>
+<rect x="150" y="174.59" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="186.80" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 1</text>
+<rect x="150" y="193.19" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="205.40" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 2</text>
+<rect x="150" y="211.78" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="223.99" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 3</text>
+<rect x="150" y="230.38" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="242.58" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 4</text>
+<rect x="150" y="248.97" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="261.18" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 5</text>
+<rect x="150" y="267.56" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="279.77" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 6</text>
+<rect x="150" y="286.16" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="298.37" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 7</text>
+<rect x="150" y="304.75" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="316.96" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 8</text>
+<rect x="150" y="323.34" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="335.55" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 9</text>
+<rect x="150" y="341.94" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="354.15" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 10</text>
+<rect x="150" y="360.53" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="372.74" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 11</text>
+<rect x="150" y="379.13" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="391.33" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 12</text>
+<rect x="150" y="397.72" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="409.93" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 13</text>
+<rect x="150" y="416.31" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="428.52" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 14</text>
+<rect x="150" y="434.91" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="447.12" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 15</text>
+<rect x="150" y="453.50" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="465.71" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 16</text>
+<rect x="150" y="472.09" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="484.30" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 17</text>
+<rect x="150" y="490.69" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="502.90" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 18</text>
+<rect x="150" y="509.28" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="521.49" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 19</text>
+<rect x="150" y="527.88" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="540.08" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 20</text>
+<rect x="150" y="546.47" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="558.68" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 21</text>
+<rect x="150" y="565.06" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="577.27" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 22</text>
+<rect x="150" y="583.66" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="595.87" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 23</text>
+<rect x="150" y="602.25" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="614.46" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 24</text>
+<rect x="150" y="620.84" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="633.05" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 25</text>
+<rect x="150" y="639.44" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="651.65" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 26</text>
+<rect x="150" y="658.03" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="670.24" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 27</text>
+<rect x="150" y="676.63" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="688.83" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 28</text>
+<rect x="150" y="695.22" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="707.43" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 29</text>
+<rect x="150" y="713.81" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="726.02" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 30</text>
+<rect x="150" y="732.41" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="744.62" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 31</text>
+<rect x="150" y="751.00" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="763.21" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 32</text>
+<rect x="150" y="769.59" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="781.80" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 33</text>
+<rect x="150" y="788.19" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="800.40" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 34</text>
+<rect x="150" y="806.78" width="180" height="18.59" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.9"/>
+<text x="240" y="818.99" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#5b21b6">AIV 35</text>
+<rect x="150" y="825.38" width="180" height="10.62" rx="2" fill="#ddd6fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="240" y="833.50" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="700" fill="#5b21b6">AIV 36 · 尾核 32 行</text>
 
-<text x="196" y="330" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#9a3412">B 组</text>
-<text x="196" y="348" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#b45309">11 核 · comb</text>
+<!-- B 组 11 块（每块 187 行，末块 178 行） -->
+<rect x="400" y="156.00" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="181.00" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 37</text>
+<text x="490" y="197.00" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 0–186</text>
+<rect x="400" y="218.09" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="243.09" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 38</text>
+<text x="490" y="259.09" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 187–373</text>
+<rect x="400" y="280.18" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="305.18" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 39</text>
+<text x="490" y="321.18" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 374–560</text>
+<rect x="400" y="342.27" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="367.27" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 40</text>
+<text x="490" y="383.27" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 561–747</text>
+<rect x="400" y="404.36" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="429.36" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 41</text>
+<text x="490" y="445.36" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 748–934</text>
+<rect x="400" y="466.45" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="491.45" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 42</text>
+<text x="490" y="507.45" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 935–1121</text>
+<rect x="400" y="528.54" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="553.54" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 43</text>
+<text x="490" y="569.54" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 1122–1308</text>
+<rect x="400" y="590.63" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="615.63" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 44</text>
+<text x="490" y="631.63" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 1309–1495</text>
+<rect x="400" y="652.72" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="677.72" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 45</text>
+<text x="490" y="693.72" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 1496–1682</text>
+<rect x="400" y="714.81" width="180" height="62.09" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+<text x="490" y="739.81" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 46</text>
+<text x="490" y="755.81" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 1683–1869</text>
+<rect x="400" y="776.90" width="180" height="59.10" rx="4" fill="#fde68a" stroke="#b45309" stroke-width="1.5"/>
+<text x="490" y="800.50" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 47</text>
+<text x="490" y="816.50" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">rows 1870–2047（178）</text>
 
-<rect x="210" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="252" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 37</text>
-<text x="252" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">0–186</text>
-<rect x="295.4" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="337.4" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 38</text>
-<text x="337.4" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">187–373</text>
-<rect x="380.8" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="422.8" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 39</text>
-<text x="422.8" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">374–560</text>
-<rect x="466.2" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="508.2" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 40</text>
-<text x="508.2" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">561–747</text>
-<rect x="551.6" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="593.6" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 41</text>
-<text x="593.6" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">748–934</text>
-<rect x="637" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="679" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 42</text>
-<text x="679" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">935–1121</text>
-<rect x="722.4" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="764.4" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 43</text>
-<text x="764.4" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">1122–1308</text>
-<rect x="807.8" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="849.8" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 44</text>
-<text x="849.8" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">1309–1495</text>
-<rect x="893.2" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="935.2" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 45</text>
-<text x="935.2" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">1496–1682</text>
-<rect x="978.6" y="300" width="84" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
-<text x="1020.6" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#92400e">AIV 46</text>
-<text x="1020.6" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" fill="#92400e">1683–1869</text>
-<rect x="1064" y="300" width="86" height="56" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
-<text x="1107" y="326" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#92400e">AIV 47</text>
-<text x="1107" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" font-weight="700" fill="#92400e">1870–2047（178）</text>
+<!-- 列脚注 -->
+<text x="240" y="862" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#6d28d9">每核 56 行，末核 32 行</text>
+<text x="490" y="862" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#b45309">每核 187 行，末核 178 行</text>
 
-<text x="210" y="376" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#b45309">每核 187 行</text>
-<text x="1150" y="376" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#b45309">末核 178 行</text>
+<!-- 右栏卡片 1：37:11 的由来 -->
+<rect x="620" y="96" width="680" height="330" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="644" y="126" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">① 37 : 11 是怎么来的</text>
+<text x="644" y="148" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">每行工作量估算 · hc_pre_tiling.cpp:L59-L61 / CalcVectorCoreNum L173-L205</text>
+<text x="644" y="176" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569"><tspan font-weight="700" fill="#5b21b6">A 组</tspan> prePost = 3 × d = 3 × 7168 = 21,504</text>
+<text x="644" y="199" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569"><tspan font-weight="700" fill="#b45309">B 组</tspan> sinkhorn = 64 × hcMult × (iters + 4) = 64 × 4 × 24 = 6,144</text>
+<text x="644" y="224" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">工作量比 = 21,504 / 6,144 = 3.5 : 1 → A 组占 48 × 3.5 / (3.5 + 1) ≈ 37.3 核 → 37 : 11</text>
+<text x="644" y="249" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">实际做法：不直接取比例，枚举 k = 1…47，</text>
+<text x="644" y="272" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">取 max( ceil(2048/k) × 21504 , ceil(2048/(48−k)) × 6144 ) 最小；并列再比耗时差</text>
 
-<rect x="70" y="404" width="1060" height="118" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="90" y="430" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">A 组（blockIdx 0…36）：每核 ceil(2048 / 37) = 56 行，前 36 核共 2016 行，末核 2048 − 2016 = 32 行</text>
-<text x="90" y="454" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">B 组（blockIdx 37…47）：每核 ceil(2048 / 11) = 187 行，前 10 核共 1870 行，末核 2048 − 1870 = 178 行</text>
-<text x="90" y="478" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">条带宽度按每核行数等比：A 段 56 行 vs B 段 187 行；两组都覆盖 0–2047，同一 token 被两边各处理一次</text>
-<text x="90" y="502" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">MPMD：host 侧 SetScheduleMode(1)，A / B 跑不同代码（ProcessPrePost / ProcessSinkhorn），各自调度、互不等待</text>
+<rect x="644" y="288" width="632" height="24" rx="4" fill="#f1f5f9"/>
+<text x="710" y="304" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b">核数 A : B</text>
+<text x="880" y="304" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b">A 组耗时</text>
+<text x="1050" y="304" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b">B 组耗时</text>
+<text x="1225" y="304" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b">最大耗时（瓶颈）</text>
+<text x="710" y="334" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">36 : 12</text>
+<text x="880" y="334" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,225,728</text>
+<text x="1050" y="334" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,050,624</text>
+<text x="1225" y="334" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,225,728</text>
+<rect x="644" y="344" width="632" height="23" rx="4" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1"/>
+<text x="710" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#5b21b6">37 : 11</text>
+<text x="880" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#5b21b6">1,204,224</text>
+<text x="1050" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#5b21b6">1,148,928</text>
+<text x="1225" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#5b21b6">1,204,224 ✓</text>
+<text x="710" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">38 : 10</text>
+<text x="880" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,161,216</text>
+<text x="1050" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,259,520</text>
+<text x="1225" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">1,259,520</text>
+<text x="644" y="412" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">→ 37 : 11 让两组「较慢的那个」用时最小，就是最终切分</text>
 
-<rect x="70" y="540" width="16" height="16" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
-<text x="94" y="553" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">A 组：pre (rows,4)、post (rows,4)、y (rows,7168)</text>
-<rect x="470" y="540" width="16" height="16" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
-<text x="494" y="553" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">B 组：combFrag (rows,16)，每 token 一个 4×4</text>
-<text x="600" y="620" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#94a3b8">37 : 11 来自 CalcVectorCoreNum 的枚举：最慢一组用时最小</text>
+<!-- 右栏卡片 2：每核行数 -->
+<rect x="620" y="444" width="680" height="182" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="644" y="474" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">② 每核分到多少行（尾核单独收尾）</text>
+<text x="644" y="504" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569"><tspan font-weight="700" fill="#5b21b6">A 组</tspan>　ceil(2048 / 37) = 56 行/核；36 × 56 = 2016 → 尾核 2048 − 2016 = 32 行</text>
+<text x="672" y="526" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#64748b">批 4 行：56 行 = 14 批，尾核 32 行 = 8 批</text>
+<text x="644" y="556" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569"><tspan font-weight="700" fill="#b45309">B 组</tspan>　ceil(2048 / 11) = 187 行/核；10 × 187 = 1870 → 尾核 2048 − 1870 = 178 行</text>
+<text x="672" y="578" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#64748b">批 64 行：1 个 repeat = 256 B = 64 个 fp32，正好跨 64 行；187 行 = 3 批</text>
+<text x="644" y="608" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">末核都只拿余数（32 / 178 行），所以图中 A 组最底一格最矮、B 组最底一格略矮</text>
+
+<!-- 右栏卡片 3：调度与数据 -->
+<rect x="620" y="646" width="680" height="190" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="644" y="676" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">③ 调度与数据：MPMD 两组并行</text>
+<text x="644" y="704" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">两组都覆盖全部 0–2047 行：同一 token 被 A 组算 pre / post / y、B 组算 comb，输出互不重叠</text>
+<text x="644" y="728" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">host 侧 SetScheduleMode(1)：blockIdx &lt; 37 → ProcessPrePost；其余 11 核 → ProcessSinkhorn</text>
+<text x="644" y="752" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#475569">两组跑不同代码、各自调度、互不等待；纵向条带高度按每核行数等比绘制（56 行 vs 187 行）</text>
+<rect x="644" y="770" width="14" height="14" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="666" y="782" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">A 组输出：pre (rows,4)、post (rows,4)、y (rows,7168)</text>
+<rect x="644" y="794" width="14" height="14" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+<text x="666" y="806" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#475569">B 组输出：combFrag (rows,16)，每 token 一个 4×4</text>
 </svg>

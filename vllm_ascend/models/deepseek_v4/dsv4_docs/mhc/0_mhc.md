@@ -520,21 +520,25 @@ mHC 在 vllm-ascend 里对应**2 个自定义 Ascend C 算子**——`torch.ops.
 
 按主模型 61 层算，一次前向是 $61 \times 4 = 244$ 次自定义算子调用，外加 1 次 `hc_head`。下面按「数据流 → 算子 → 开销」展开。
 
-**贯穿全章的算例**
+**贯穿全章的例子**
 
-后面的切分、workspace、核分工与实测统一用下面这组取值，各节不再重复交代：
+统一用T=2048作为贯穿全章的例子。
 
 | 项       | 取值                                                                    |
 | ------- | --------------------------------------------------------------------- |
-| 硬件      | A3（Ascend910\_9382），24 AIC / 48 AIV；A2 的 910B3 是 20 AIC / 40 AIV，网格不同 |
+| 硬件      | A3（Ascend910\_9382），24 AIC / 48 AIV                                   |
 | token 数 | $T = 2048$（即 kernel 里的 `bs`）                                          |
 | `x`     | `(2048, 4, 7168)`                                                     |
 | `hc_fn` | `(24, 28672)`                                                         |
 | 矩阵乘视角   | `(2048, 28672) × (28672, 24)`                                         |
 
+硬件上，NPU 2201（A2 / A3）的 Cube 与 Vector 是两类独立单元，架构如下：
+
+![NPU 2201（A2 / A3）架构：Cube 与 Vector 各自独立](images/npu_2201_arch.png)
+
 ### 4.1 数据流
 
-**模型两端。** 入口把 embedding 沿"流"复制 4 份（[model.py:L1004](../model.py#L1004)），出口用 `hc_head` 压回 1 条（调用在 [model.py:L1043](../model.py#L1043)），之后才是最终的 RMSNorm 与 `lm_head`：
+**整体模型结构。** 入口把 embedding 沿"流"复制 4 份（[model.py:L1004](../model.py#L1004)），经过61层DecoderLayer，出口用 `hc_head` 压回 1 条（调用在 [model.py:L1043](../model.py#L1043)），最后经过 RMSNorm 与 `lm_head`：
 
 ```mermaid
 flowchart LR
@@ -554,13 +558,30 @@ flowchart LR
     class H gate;
 ```
 
-注意 `hc_head` 之后还有一层 `self.norm`（[model.py:L1045](../model.py#L1045)）：`hc_head` 只负责"4 → 1"的加权求和，带 $\gamma$ 的最终归一化仍按普通模型放在 `lm_head` 之前。
+注意 `hc_head` 之后还有一层 `self.norm`与 `lm_head`，`hc_head` 只负责"4 → 1"的加权求和。对应的代码骨架（[model.py:L958-L1048](../model.py#L958-L1048)、[model.py:L1144-L1158](../model.py#L1144-L1158)）：
 
-**层内结构。** 每个 DecoderLayer 里 `hc_pre` / `hc_post` 各两次，把 Attention 和 MoE 各包一圈：
+```python
+# DeepseekV4Model.forward
+if pp_group.is_first_rank:
+    hidden_states = self.embed_input_ids(input_ids)                        # embedding: (T, 7168)
+    hidden_states = hidden_states.unsqueeze(1).repeat(1, self.hc_mult, 1)  # (T, 7168) → (T, 4, 7168)，沿"流"复制 4 份
+
+for layer in islice(self.layers, self.start_layer, self.end_layer):        # DecoderLayer × 61
+    hidden_states, residual = layer(positions, hidden_states, residual, ...)
+
+hidden_states = self.hc_head(hidden_states, self.hc_head_fn,
+                             self.hc_head_scale, self.hc_head_base)        # 4 → 1: (T, 4, 7168) → (T, 7168)
+hidden_states = self.norm(hidden_states)                                   # 最终 RMSNorm（带 γ）
+
+# AscendDeepseekV4ForCausalLM.compute_logits
+logits = self.logits_processor(self.lm_head, hidden_states)                # lm_head: 7168 → vocab_size
+```
+
+**DecoderLayer 层内结构。** 每个 DecoderLayer 里 `hc_pre` / `hc_post` 各两次，把 Attention 和 MLP 各包一圈：
 
 ```mermaid
 flowchart LR
-    X(["x<br/>(T, 4, D)"]) --> P1["hc_pre<br/>4 → 1"]
+    X(["x<br/>(T, 4, 7168)"]) --> P1["hc_pre<br/>4 → 1"]
     X -.->|"clone"| R1["residual"]
     P1 --> A["Attention"]
     A --> Q1["hc_post<br/>1 → 4"]
@@ -570,7 +591,7 @@ flowchart LR
     P2 --> M["MoE / FFN"]
     M --> Q2["hc_post<br/>1 → 4"]
     R2 -.-> Q2
-    Q2 --> O(["x′<br/>(T, 4, D)"])
+    Q2 --> O(["x′<br/>(T, 4, 7168)"])
     linkStyle 1,4,6,9 stroke:#9aa7bd,stroke-width:1.5px,stroke-dasharray:5 4;
     classDef stream fill:#eef1f5,stroke:#8b98ab,stroke-width:2px,color:#243040;
     classDef op fill:#e8f0fe,stroke:#5b7fb5,stroke-width:2px,color:#16273d;
@@ -582,9 +603,10 @@ flowchart LR
     class Q1,Q2 post;
 ```
 
-对应的代码骨架（[model.py:L795-L829](../model.py#L795-L829)）：
+**Attention 与 MLP 始终只看到 1 条 7168 维流**，mHC 的额外开销集中在层边界——子层矩阵乘的形状与不加 mHC 时完全一致。对应的代码骨架（[model.py:L795-L829](../model.py#L795-L829)）：
 
 ```python
+# DeepseekV4DecoderLayer.forward
 residual = hidden_states.clone()                            # 留下压缩前的 4 条流
 hidden_states, post, comb = self.hc_pre(...)                # 4 → 1
 hidden_states = self.input_layernorm(hidden_states)
@@ -598,23 +620,124 @@ hidden_states = self.mlp(hidden_states, hidden_states_fp32=hidden_states_fp32)
 hidden_states = self.hc_post(hidden_states, residual, post, comb)   # 1 → 4
 ```
 
-三点值得记：
+**`hc_pre`：`x (T, 4, 7168)` → `y (T, 7168)`、`post (T, 4)`、`comb (T, 4, 4)`。** 一次投影得到 `mixes (T, 24)` 后按列切三组：前 4 列经 `sigmoid(mixes · hc_scale[0] + hc_base[0:4]) + hc_eps` 得 `pre`；第 4..7 列经 `2 × sigmoid(mixes · hc_scale[1] + hc_base[4:8])` 得 `post`；第 8..23 列加 `hc_scale[2]` / `hc_base[8:24]` 后做 `softmax + Sinkhorn ×19` 得 `comb`。
 
-- **Attention 与 MoE 始终只看到 1 条 $D$ 维流**，mHC 的额外开销集中在层边界——子层矩阵乘的形状与不加 mHC 时完全一致。
-- 归一化也只作用在这条单流上：Attention 前是 `input_layernorm`，FFN 前是 `rms_norm_cast`（一次产出 bf16 与 fp32 两份，fp32 那份供 MoE 路由使用）。
-- 每层要存两次「压缩前」的 4 条流（`residual`）：`hc_post` 的深度混合必须用原始 4 条流，不能拿 `hc_pre` 的输出反推，所以两次 `clone()` 省不掉。
+```mermaid
+flowchart LR
+    subgraph IN1["输入"]
+        direction TB
+        X["x<br/>(T, 4, 7168) bf16"]
+        WF["hc_fn<br/>(24, 28672) fp32"]
+    end
+    R["① 求 RMS<br/>→ r (T, 1) fp32"]
+    MIX["② 展平 + 线性投影 + ×r<br/>→ mixes (T, 24) fp32"]
+    subgraph G1["③ 三组门控"]
+        direction TB
+        PRE["pre<br/>→ (T, 4) fp32"]
+        POST["post<br/>→ (T, 4) fp32"]
+        COMB["comb<br/>→ (T, 4, 4) fp32"]
+    end
+    Y["④ 加权压流<br/>→ y (T, 7168) bf16"]
+    subgraph OUT1["输出"]
+        direction TB
+        OY(["y<br/>(T, 7168) bf16"])
+        OP(["post<br/>(T, 4) fp32"])
+        OC(["comb<br/>(T, 4, 4) fp32"])
+    end
+    X --> R --> MIX
+    X --> MIX
+    WF --> MIX
+    MIX --> PRE
+    MIX --> POST
+    MIX --> COMB
+    X --> Y
+    PRE --> Y
+    Y --> OY
+    POST --> OP
+    COMB --> OC
+    classDef io fill:#eaf4ea,stroke:#5c8a63,stroke-width:2px,color:#1d3524;
+    classDef stream fill:#eef1f5,stroke:#8b98ab,stroke-width:2px,color:#243040;
+    classDef op fill:#e8f0fe,stroke:#5b7fb5,stroke-width:2px,color:#16273d;
+    classDef gate fill:#f3eefc,stroke:#8a6fb0,stroke-width:2px,color:#2b1f42;
+    class X,OY,OP,OC io;
+    class WF stream;
+    class R,MIX,Y op;
+    class PRE,POST,COMB gate;
+    style IN1 fill:#f7f9fc,stroke:#c9d5e6,stroke-width:1.5px
+    style G1 fill:#faf7fe,stroke:#d8c9ec,stroke-width:1.5px
+    style OUT1 fill:#f4faf5,stroke:#c5dcc9,stroke-width:1.5px
+```
+
+**`hc_post`：`u (T, 7168)` + `residual (T, 4, 7168)` + `post (T, 4)` + `comb (T, 4, 4)` → `x′ (T, 4, 7168)`。** 先以 `post_c · u` 给 4 条输出流打底，再把 `residual` 按 `comb` 混入：`x′_c = post_c · u + Σ_j comb[j, c] · residual_j`（行 `j` 是源流 `j` 的 4 个权重），全程 fp32 累加后 cast 回 bf16。
+
+```mermaid
+flowchart LR
+    subgraph IN2["输入"]
+        direction TB
+        U["u（子层输出）<br/>(T, 7168) bf16"]
+        P["post<br/>(T, 4) fp32"]
+        R["residual<br/>(T, 4, 7168) bf16<br/>hc_pre 前 clone 的 4 条流"]
+        C["comb<br/>(T, 4, 4) fp32"]
+    end
+    BASE["① post 打底<br/>→ base (T, 4, 7168) fp32"]
+    MIX["② comb 混合 residual<br/>→ mix (T, 4, 7168) fp32"]
+    ADD["③ 相加 + cast<br/>→ x′ (T, 4, 7168) bf16"]
+    OUT(["输出 x′<br/>(T, 4, 7168) bf16"])
+    U --> BASE
+    P --> BASE
+    R --> MIX
+    C --> MIX
+    BASE --> ADD
+    MIX --> ADD
+    ADD --> OUT
+    classDef io fill:#eaf4ea,stroke:#5c8a63,stroke-width:2px,color:#1d3524;
+    classDef stream fill:#eef1f5,stroke:#8b98ab,stroke-width:2px,color:#243040;
+    classDef op fill:#e8f0fe,stroke:#5b7fb5,stroke-width:2px,color:#16273d;
+    class U,P,R,C stream;
+    class BASE,MIX,ADD op;
+    class OUT io;
+    style IN2 fill:#f7f9fc,stroke:#c9d5e6,stroke-width:1.5px
+```
 
 ### 4.2 hc\_pre
 
 #### 4.2.1 概述
 
-##### 4.2.1.1 算子定位
+hc_pre 在 torch 侧共有过 v1、v2、v3 三个版本，区别在于**是否融合、以及是否支持 premix**：
 
-`hc_pre` 在工程中的入口是 `torch.ops._C_ascend.npu_hc_pre_v2`：把 4 条残差流压成 1 条给分支用（`pre`），同时把分支出口要用的 `post` 和残差流混合要用的 `comb` 一并算出来。每个 DecoderLayer 调两次（Attention 前、FFN 前）；Python 层 4 个张量进、3 个张量出，接口与调用链见 4.2.1.3。
+| 版本 | 接口 | 实现方式 | 输入 → 输出 | 状态 / 使用方 |
+| --- | --- | --- | --- | --- |
+| v1 | `npu_hc_pre` | **小算子组合**：`aclnnHcPreInvRms` + `at::linear` + `aclnnHcPreSinkhorn`，不是单个融合 kernel | `x, hc_fn, hc_scale, hc_base` + 4 个标量 → `y, post, comb` | 已移除（#12896 清理未使用自定义算子） |
+| v2 | `npu_hc_pre_v2` | **单个融合自定义算子** `aclnnHcPre`，对应 `csrc/moe/hc_pre` | 同 v1：4 个张量 + 4 个标量 → `y, post, comb` | **DeepSeek-V4 使用**；本文讲 v2 |
+| v3 | `npu_hc_pre_v3` | 复用同一套融合 `aclnnHcPre` kernel，增加 premix 能力 | 在 v2 基础上多一个可选输入 `pre_mix (T, 4)`，多返回第 4 个输出 `pre (T, 4)`；4 个标量带默认值 | DeepSeek-V4.1 使用（跨层复用 `pre`），本文不展开 |
 
-##### 4.2.1.2 代码地图
+一句话：v1 是“拆开调多个算子”，v2 把它们合成一个自定义算子，v3 在 v2 上增加了 `pre_mix` 输入和 `pre` 输出。
 
-先看代码分布：本章涉及的实现都在下面几个文件（A2/A3 路径），后文按这张索引展开。
+DeepSeek-V4 的 `DeepseekV4DecoderLayer.hc_pre` 调用的是 torch.ops._C_ascend.npu_hc_pre_v2，其相关接口如下：
+
+```python
+hidden_states, post, comb = self.hc_pre(hidden_states, self.hc_attn_fn, self.hc_attn_scale, self.hc_attn_base)
+
+def hc_pre(self, x: torch.Tensor, hc_fn: torch.Tensor, hc_scale: torch.Tensor, hc_base: torch.Tensor):
+    y = torch.ops._C_ascend.npu_hc_pre_v2(
+        x, hc_fn, hc_scale, hc_base, self.hc_mult, self.hc_sinkhorn_iters, self.norm_eps, self.hc_eps
+    )
+    return y
+```
+
+输入输出张量如下表所示：
+
+| 张量         | 方向 | 形状（T=2048）        | dtype | 角色                                                       |
+| ---------- | -- | ----------------- | ----- | -------------------------------------------------------- |
+| `x`        | 入  | `(2048, 4, 7168)` | bf16  | 4 条残差流；矩阵乘 M=2048，K=4×7168=28672                          |
+| `hc_fn`    | 入  | `(24, 28672)`     | fp32  | 门控投影权重：24=4(pre)+4(post)+16(comb 的 4×4 摊平)                |
+| `hc_scale` | 入  | `(3,)`            | fp32  | pre / post / comb 三个温度，与 `hc_fn` 三段一一对应                     |
+| `hc_base`  | 入  | `(24,)`           | fp32  | pre(4) / post(4) / comb(16) 三段偏置，与 `hc_fn` 三段一一对应          |
+| `y`        | 出  | `(2048, 7168)`    | bf16  | 4 条流压成 1 条                                                |
+| `post`     | 出  | `(2048, 4)`       | fp32  | 写回 4 条流的门控                                                |
+| `comb`     | 出  | `(2048, 4, 4)`    | fp32  | Sinkhorn 后的双随机组合矩阵                                       |
+
+hc_pre 在 A2/A3 路径上涉及的算子代码文件分布如下。
 
 ```text
 csrc/moe/hc_pre/
@@ -622,153 +745,66 @@ csrc/moe/hc_pre/
 │   ├── hc_pre_def.cpp              # 原型：5 入 4 出 + 4 个 attr（多出的 `pre_mix` 入 / `pre` 出不回传）
 │   ├── hc_pre_proto.cpp            # 空文件（原型全在 def.cpp）
 │   ├── hc_pre_tiling.h             # HcPreTilingData 字段 + HcPreTiling 类声明
-│   └── hc_pre_tiling.cpp           # tiling：TilingForHcPre → DoOpTiling 七步 → PostTiling
+│   └── hc_pre_tiling.cpp           # tiling：TilingForHcPre → DoOpTiling → PostTiling
 └── op_kernel/                      # device 侧：入口 + 三块实现
     ├── hc_pre.cpp                  # 入口：MIX_AIC_1_2，按 TilingKey 分派 Part1 / Part2
-    ├── hc_pre_m_k_split_core.h     # 4.2.2 / 4.2.3 主体：Part 1 的 M/K 网格 + Part 2 的归并
-    ├── hc_pre_cube_compute.h       # 4.2.2 的 cube 段：ComputeDecode / MmadA2 / MmadAB / Fixp
-    └── hc_pre_base.h               # 4.2.2 / 4.2.3 的 vector 原语：ProcessPre/Post、Sinkhorn、Brcb/Reduce
+    ├── hc_pre_m_k_split_core.h     # Part 1 的 M/K 网格 + Part 2 的归并
+    ├── hc_pre_cube_compute.h       # ComputeDecode / MmadA2 / MmadAB / Fixp
+    └── hc_pre_base.h               # vector 原语：ProcessPre/Post、Sinkhorn、Brcb/Reduce
 ```
 
-另有 `op_host/hc_pre_tiling_arch35.h` 与 6 个 `*_arch35.h` 是 ASCEND950（arch35）的实现。
-
-##### 4.2.1.3 接口与调用链
-
-先看接口：
-
-| 张量         | 方向 | 形状             | dtype | 角色                                      |
-| ---------- | -- | -------------- | ----- | --------------------------------------- |
-| `x`        | 入  | `(T, 4, 7168)` | bf16  | 4 条残差流                                  |
-| `hc_fn`    | 入  | `(24, 28672)`  | fp32  | 门控投影权重（pre / post / comb 三块 4 + 4 + 16） |
-| `hc_scale` | 入  | `(3,)`         | fp32  | pre / post / comb 三个温度                  |
-| `hc_base`  | 入  | `(24,)`        | fp32  | 与 `hc_fn` 三段对应的偏置                       |
-| `y`        | 出  | `(T, 7168)`    | bf16  | 4 条流压成 1 条                              |
-| `post`     | 出  | `(T, 4)`       | fp32  | 写回 4 条流的门控                              |
-| `comb`     | 出  | `(T, 4, 4)`    | fp32  | Sinkhorn 后的双随机组合矩阵                      |
-
-`24 = 4 + 4 + 16`：前 4 行给 `pre`（读取门控，供 Part 2 算 `y`；Python 层不返回），中间 4 行给 `post`，后 16 行是 `comb` 的 $4 \times 4$ 摊平；`hc_scale` 的 3 个缩放因子、`hc_base` 的 3 段偏置与这三块一一对应。输入侧 `T` 是矩阵乘的 M 维，`4 × 7168 = 28672` 就是矩阵乘的 K 维。
-
-```python
-y, post, comb = torch.ops._C_ascend.npu_hc_pre_v2(...)
-```
-
-上半段 tiling 在 host 同步算完，下半段 kernel 在 device 异步执行。整条链从 Python 调用一直走到 kernel 的两个 Part：
+整条链分三段：**① 入口派发 → ② Host tiling → ③ Kernel 下发与执行**。
 
 ```text
-model.py:L805 / L820                                   # 层内两次：Attention 前、FFN 前
-└─ self.hc_pre(x, hc_fn, hc_scale, hc_base)            model.py:L783   # Python 封装，只透传 4 张量 + 4 常量
-   └─ torch.ops._C_ascend.npu_hc_pre_v2(...)            model.py:L784   # schema L3536 / impl L3543
-      │  # 绑 torch::kPrivateUse1：dispatcher 按 NPU 后端派发到下面的 C++ 函数
-      └─ npu_hc_pre_v2_npu(...)                        torch_binding.cpp:L1645
-         ├─ check_hc_pre_shape_and_dtype(...)          torch_binding.cpp:L1582
-         │    hc_mult=4；x 流维=4；hc_fn=(24, 4·7168)；x bf16，其余三个 fp32
-         └─ run_hc_pre_fusion(...)                     torch_binding.cpp:L1629   # 建 4 个输出，无 D2H
-            ├─ construct_hc_pre_output_tensor      → y / post / comb_frag
-            ├─ construct_hc_pre_pre_output_tensor  → pre
-            └─ EXEC_NPU_CMD(aclnnHcPre, ...)           torch_binding.cpp:L1639   # 宏展开 op_api_common.h:L705-L771
-               ├─ ① aclnnHcPreGetWorkspaceSize（host 同步）   op_api_common.h:L707
-               │  │  转 aclTensor → 回调 tiling → 申请 workspace → 产出 executor
-               │  └─ TilingForHcPre → HcPreTiling::DoOpTiling   hc_pre_tiling.cpp:L725 / L657
-               │       1) 入口分流：ASCEND950 → HcPreTilingRegbase，A2/A3 → DoOpTiling（本例）
-               │       2) GetPlatformInfo L68：拿到 24 AIC / 48 AIV 与 UB，后面所有除法都基于它
-               │       3) GetShapeAttrsInfoInner L108：bs=2048、d=7168、hcMix=24；GetAttr L89 取 hc_mult=4、iters=20、eps=1e-6
-               │       4) CalcOpTiling L611：k=28672；mDimNum=8、kDimNum=3、singleCoreM=256、splitKSize=9728（K2 尾 9216）
-               │          再定 mL1Size=256、kL1Size=128、cvLoopKSize=1024、stage1MFactor=15
-               │       5) CalcMKSplitCoreMembasePart2Tiling L207：bs>32 → key 0；p=37（1…47 枚举取最均衡）
-               │          dFactor=3584、dLoop=2；pre/post 4 行一块、Sinkhorn 64 行一块
-               │       6) GetWorkspaceSize L682：ws1=24×2×256×1024×4B、ws2=3×2048×128×4B、ws3=3×2048×16×4B（+16MB 预留）
-               │       7) PostTiling L702：写 key、blockDim=24、schedule mode=1、workspace 与 HcPreTilingData
-               └─ ② aclnnHcPre（device 异步，只入队）     op_api_common.h:L747
-                  └─ hc_pre kernel                     hc_pre.cpp:L34
-                     ├─ key 0：bs > 32，MPMD（host 侧 SetScheduleMode(1)）→ 24 AIC / 48 AIV
-                     │  ├─ HcPreMembaseKSplitCorePart1<T>（Part 1）：AIV bf16→fp32→ws1；AIC x·Wᵀ、x·xᵀ → ws2/ws3
-                     │  └─ HcPreMembaseKSplitCorePart2<T,false>（Part 2）：3 段求和 → r / pre / post / comb / y
-                     ├─ key 1：bs ≤ 32，SPMD；Part 1 同上，Part 2 换单组核
-                     │  └─ HcPreMembaseKSplitCorePart2<T,true>（Part 2）：ProcessOriginal
-                     └─ key 2：preMix（V4 不走）
+self.hc_pre(x, hc_fn, hc_scale, hc_base)                                    # ① 入口派发 · model.py:L805/L820 每层 2 次
+└─ torch.ops._C_ascend.npu_hc_pre_v2(...)                                   # model.py:L784  4 张量 + 4 标量
+   └─ npu_hc_pre_v2_npu(...)                                                # torch_binding.cpp:L1645
+      ├─ check_hc_pre_shape_and_dtype(...)                                  # torch_binding.cpp:L1582  shape/dtype 校验
+      └─ run_hc_pre_fusion(...)                                             # torch_binding.cpp:L1629  构造输出并调 aclnn
+         └─ EXEC_NPU_CMD(aclnnHcPre, ...)                                   # torch_binding.cpp:L1639  宏展开 op_api_common.h:L705-L775
+            │
+            ├─ aclnnHcPreGetWorkspaceSize(...)                              # ② Host tiling · op_api_common.h:L707 同步：调 tiling → 算 workspace → 生成 executor
+            │  └─ TilingForHcPre(context)                                   # hc_pre_tiling.cpp:L725
+            │     └─ HcPreTiling::DoOpTiling()                              # hc_pre_tiling.cpp:L657  A2/A3，tiling 计算，全程 CPU 同步
+            │
+            └─ aclnnHcPre(workspaceAddr, workspaceSize, executor, stream)   # ③ Kernel 下发与执行 · op_api_common.h:L753 入队，立即返回
+               └─ hc_pre(...)                                               # hc_pre.cpp:L34  device 异步，MIX_AIC_1_2
+                  ├─ TILING_KEY_IS(0)                                       # hc_pre.cpp:L92-106  V4 本例：bs>32 → MPMD（24 AIC / 48 AIV）
+                  │  ├─ HcPreMembaseKSplitCorePart1<T>.Process()            # hc_pre_m_k_split_core.h:L189  Part1：cast / matmul → ws1/ws2/ws3
+                  │  └─ HcPreMembaseKSplitCorePart2<T,false>.Process()      # hc_pre_m_k_split_core.h:L992  Part2：3 段求和 → r / pre / post / comb / y
+                  ├─ TILING_KEY_IS(1)                                       # hc_pre.cpp:L107-121  bs≤32 → SPMD；
+                  │  ├─ HcPreMembaseKSplitCorePart1<T>.Process()            # hc_pre_m_k_split_core.h:L189  Part1 同 key0
+                  │  └─ HcPreMembaseKSplitCorePart2<T,true>.Process()       # hc_pre_m_k_split_core.h:L992 → L832 ProcessOriginal
+                  └─ TILING_KEY_IS(2)                                       # hc_pre.cpp:L122-138  preMix（V4.1 v3 使用）
+                     ├─ HcPreMembaseKSplitCorePart1<T>.Process()            # hc_pre_m_k_split_core.h:L189  Part1：同 key0
+                     └─ HcPreMembaseKSplitCorePremixPart2<T>.Process()      # hc_pre_m_k_split_core.h:L1188  Part2：preMix 专用（y 用 pre_mix）
 ```
 
-总览图：
+#### 4.2.2 整体分工与核间切分
 
-![hc\_pre 调用链总览：Python → torch → C++ → aclnn ① tiling → ② kernel](images/hc_pre_kernel_overview.svg)
+T=2048 时 `TILING_KEY_IS=0`（`MIX_AIC_1_2`，24 AIC + 48 AIV）：Part 1 由 AIV + AIC 协同完成，Part 2 跑在 AIV 上（MPMD）。AIV 擅长逐元素、归约、类型转换等向量运算，AIC 擅长高吞吐矩阵乘，分工与切分如下：
 
-##### 4.2.1.4 分工与核间切分
+|       | Part 1 · AIV                                                                         | Part 1 · AIC                                                                                                       | Part 2 · AIV                                                                                                                       |
+| ----- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 职责    | 搬运 + cast：`x` bf16→fp32 写 ws1                                                         | 矩阵乘 `Mmad`：`x·Wᵀ`、`x·xᵀ`                                                                                         | 归约 + 逐元素：`r`（ws3）、`pre/post/comb`（ws2）、`y = Σ_j pre_j·x_j`                                                                         |
+| 切分    | 按行切：48 AIV 按 1:2 配到 24 AIC，每个 AIC 的 256 行对半分给 2 个 AIV（各 128 行）；`blockIdx / 2` 定 AIC、奇偶定前后半 | 切 M×K：24 AIC 铺 `8 × 3` 网格（M 切 8 块、K 切 3 段），`hc_fn` 只随 K 切；`singleCoreM = 256`、`splitKSize = 9728`（K2 尾段 9216） | 切 token 行：key 0（`bs > 32`）37 AIV 做 pre/post/y + 11 AIV 做 Sinkhorn/comb（工分反比 `3×7168 : 64×4×(20+4)`） |
+| 每核粒度  | 每拍 128 行 × 1024 列                                                                     | 读 `x (256, 9728)`、`hc_fn (24, 9728)`                                                                               | key 0：pre/post 每核 `ceil(2048 / 37) = 56` 行（末核 32，批 4 行）；Sinkhorn 每核 `ceil(2048 / 11) = 187` 行（末核 178，批 64 行）                              |
+| 精度    | bf16→fp32                                                                            | `x·xᵀ` fp32，`x·Wᵀ` HF32                                                                                            | fp32 计算，`y` 写回 bf16                                                                                                                |
+| 输出/交接 | `x` bf16→fp32 写入 ws1 槽 `(256, 1024)` 的两个行段（双槽轮换）                                         | 读 ws1；部分和：`x·hc_fnᵀ` → ws2 `[3][2048][128]`（前 24 列有效）、`x·xᵀ` → ws3 `[3][2048][16]`                                 | 读 ws2 / ws3；写 `pre (rows, 4)`、`post (rows, 4)`、`y (rows, 7168)`、`combFrag (rows, 16)`（每 token 一个 4×4）                                    |
 
-落到硬件上，NPU 2201（A2 / A3）的 Cube 与 Vector 是两类独立单元：
+**Part 1 · AIV。** 2048 行先按 256 行切成 8 个 M 块，每块再对半分给 2 个 AIV（各 128 行）；同一段 128 行在 3 个 K 段上各有一个 AIV，所以 `8 × 2 × 3 = 48` 个 AIV 各负责 128 行 × 一个 K 段，每拍把 1024 列 bf16 cast 成 fp32 写入 ws1，如图所示：
 
-![NPU 2201（A2 / A3）架构：Cube 与 Vector 各自独立](images/npu_2201_arch.png)
+![Part 1 · AIV：x 怎么分给 48 个 AIV](images/hc_pre_tiling_pairing.svg)
 
-该算子的 kernel 里，Part 1 由 AIC + AIV 协同完成，Part 2 只跑在 AIV 上；两类核的活不同，分工如下：
+**Part 1 · AIC。** 两个矩阵乘 `x·hc_fnᵀ`（24 列部分和）和 `x·xᵀ`（每行 `Σx²`，只算对角块）共用同一个 `8 × 3` 网格：M 切 8 块、K 切 3 段，24 个 AIC 各算一块 M×K 两个矩阵乘的部分和，如图所示：
 
-|    | Cube（AIC）                                | Vector（AIV）                                      |
-| -- | ---------------------------------------- | ------------------------------------------------ |
-| 计算 | 矩阵乘 `Mmad`：`x·Wᵀ`、`x·xᵀ`                 | 逐元素/归约：cast、`r`、σ、softmax、Sinkhorn、`Σ pre_j x_j` |
-| 并行 | 切 M×K，K 段各出部分和                           | 切行，Part 2 每行 K 完整                                |
-| 存储 | L1 512 KB、L0A 64 KB、L0B 64 KB、L0C 128 KB | UB 192 KB                                        |
-| 精度 | `x·xᵀ` 全 fp32，`x·Wᵀ` HF32                | fp32 计算，`y` 写回 bf16                              |
-| 交接 | 读 ws1；写 ws2 / ws3                        | 写 ws1；读 ws2 / ws3                                |
+![Part 1 · AIC：两个矩阵乘的 8 × 3 切分](images/hc_pre_tiling_cube.svg)
 
-**为什么这么分。** AIC 的指令集只有 `Mmad` / `Fixpipe` / `LoadData` 和 DMA，做不了逐元素与类型转换（cast 具体是 AIV 的 `vcvt`）；AIV 反过来没有矩阵乘单元。于是 28672 维的乘加压到 cube 上，一路累加成 24 列部分和；cast、`r`、σ、softmax、Sinkhorn 这些留在 vector 上。两边私有存储互不可见（L1 / L0 与 UB），所有交接只能过 GM 上的三块 ws：Part 1 里 AIV 写 ws1、AIC 读 ws1，AIC 算完写 ws2 / ws3；Part 2 全在 AIV 上，直接读 ws2 / ws3 收尾。既然转好的 fp32 只能走 GM，Part 1 顺势给 ws1 开两个槽，把这段必经的等待摊成重叠（见 4.2.2 的「同步」），代价是 GM 上多一份 fp32 的 `x`。
+**Part 2 · AIV。** 48 个 AIV 只按 token 行切、不切 K：key 0 下分成 37 个 AIV 做 pre/post/y 和 11 个 AIV 做 Sinkhorn/comb，纵向条带高度对应每核分到的行数（56 / 187），末核分别为 32 / 178 行，右侧给出 37 : 11 的由来，如图所示：
 
-**核间切分汇总。** 整条链只起一次 launch（`MIX_AIC_1_2`，24 AIC + 48 AIV），三段的切法如下，后文按同一顺序展开：
+![Part 2 · AIV：48 个 AIV 分成 37（pre/post/y）+ 11（comb）](images/hc_pre_part2_core_split.svg)
 
-| 阶段              | 切什么                                                     | 切给谁                                                                     | 粒度                                                                                                                                             | 结果                                                                                                                                                     |
-| --------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Part 1 · vector | 每拍 `x` 的 1024 列（`cvLoopKSize`），按行对半分                    | 48 AIV，1:2 配到 24 AIC；每个 AIC 的两个 AIV 各领 128 行                            | `mVectorLength = (realMSize + 1) / 2 = 128`；`blockIdx / 2` 定 AIC、奇偶定前半 / 后半；每拍 128 行 × 1024 列                                                  | x 由 bf16 cast 成 fp32，写进 ws1 `(256, 1024)` 同一槽的两个行段（双槽轮换）                                                                                               |
-| Part 1 · cube   | 矩阵乘 `(M, K, N) = (2048, 28672, 24)` 的 M、K；hc\_fn 只随 K 切 | 24 AIC，`8 × 3` 网格（8 个 M 块 × 3 个 K 段）                                    | `mDimNum = min(24, ceil(2048 / 256)) = 8`、`singleCoreM = 256`；`kDimNum = 24 / 8 = 3`、`splitKSize = RoundUp(28672 / 3, 256) = 9728`（K2 尾段 9216） | 每核读 x `(256, 9728)`、hc\_fn `(24, 9728)`；两个乘都按 K 段存 3 份部分和：`x·hc_fnᵀ` 的 24 列 → ws2 `[3][2048][128]`（行距 128，前 24 列有效）、`x·xᵀ` 的 Σx² → ws3 `[3][2048][16]` |
-| Part 2 · vector | token 行，不切 K（K 已由 Part 1 分 3 段）                         | 48 AIV 按行切：key 0 为 37（pre/post）+ 11（Sinkhorn），key 1 为 48 个各领一段，key 2 不走 | key 0：`ceil(2048 / 37) = 56` 行 / 核（末核 32）、`ceil(2048 / 11) = 187` 行 / 核（末核 178）；核内批 4 行 / 64 行                                                 | `pre (rows,4)`、`post (rows,4)`、`y (rows,7168)`、`combFrag (rows,16)`（每 token 一个 4×4）                                                                    |
-
-**Part 1 · vector：两个 AIV 分一个 AIC 的 256 行。** 48 个 AIV 按 1:2 配到 24 个 AIC（`MIX_AIC_1_2`）：每个 AIC 领一段 M×K，它的两个 AIV 把这 256 行对半分——`mVectorLength = (realMSize + 1) / 2 = 128`，AIV0 管 rows 0–127、AIV1 管 rows 128–255（`blockIdx / 2` 对到 AIC，奇偶决定前半还是后半）。每拍 1024 列，两个 AIV 各把 128 行 bf16 cast 成 fp32、写进同一个 ws1 槽里属于自己的行段，一对合起来正好是一拍的 `(256, 1024)`。
-
-![x 怎么分给 48 个 AIV：2048 行 → 8 个 M 块 × 256 行 → 各对半 128 行 → 再乘 3 个 K 段 = 48 个 AIV](images/hc_pre_tiling_pairing.svg)
-
-图读三层：2048 行先按 256 行切 8 块；每块再对半分给两个 AIV（各 128 行）；同一段 128 行在 3 个 K 段上各有一个 AIV，所以 8 × 2 × 3 = 48，每个 AIV 负责 128 行 × 一个 K 段。
-
-**Part 1 · cube：8 × 3 网格切 M 和 K。** 把输入看成一个矩阵乘 `(M, K, N) = (2048, 28672, 24)`，24 个 AIC 铺成 `8 × 3` 的 `mDimNum × kDimNum` 网格：M 切 8 块、K 切 3 段，8 × 3 正好铺满 24 核。两条轴的公式：**M 轴** `mDimNum = min(24, ceil(2048 / 256)) = 8`、`singleCoreM = RoundUp(2048 / 8, 16) = 256`；**K 轴** `kDimNum = 24 / 8 = 3`、`splitKSize = RoundUp(28672 / 3, 256) = 9728`，K2 是尾段、被 28672 截到 9216。x 两轴都切；hc\_fn 只跟着 K 切、24 行全保留（0–3 → `pre`，4–7 → `post`，8–23 → `comb`），`hc_base` 按同样的 4/4/16 分。K 切开后，两个乘的结果都只是自己这段 K 的**部分和**，且各存 3 份：`x·hc_fnᵀ` 的 24 列落 ws2 `[3][2048][128]`（每个 K 段一份），`x·xᵀ` 的 Σx² 落 ws3 `[3][2048][16]`；最后由 Part 2 的 AIV 跨段相加。
-
-cube 每拍同时算两个矩阵乘，共用同一份 x 装载：**① x · xᵀ** 只算对角块，得到每行的 Σx²；**② x · hc\_fnᵀ** 得到 24 列部分和。两者的切分都落在同一个 `8 × 3` 网格上：
-
-![两个矩阵乘的切分：上 x · xᵀ 只算对角块，下 x · hc\_fnᵀ 按 8 × 3 分块；块内编号是负责计算的 AIC](images/hc_pre_tiling_cube.svg)
-
-两张图正交：vector 图切 M 的行（2048 行 → 48 份 128 行），cube 图切 M×K（8 × 3 = 24 块）；同一块 256 行再对半分，就是负责它的两个 AIV。
-
-**Part 2 · vector：按行切，37 + 11。** Part 2 不用 cube：48 个 AIV 只按 token 行切，K 维不再分。先按 TilingKey 选跑法，再定两组核各领多少行。
-
-**三种跑法。** 条件是 `bs`（本文 `bs = T`），tiling 据此写 key，kernel 用 `TILING_KEY_IS` 选实现：
-
-| TilingKey | 条件                     | 执行方案                                                                                                             | 调度                                      |
-| --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| key 0     | `bs > 32`（本文 T = 2048） | MPMD 两组核：pre/post 组跑 `ProcessPrePost`，Sinkhorn 组跑 `ProcessSinkhorn`；`p = 37` 给 pre/post、`48 − p = 11` 给 Sinkhorn | `SetScheduleMode(1)`（batch mode），两组独立调度 |
-| key 1     | `bs ≤ 32`              | SPMD：48 个 AIV 都跑 `ProcessOriginal`，只是行不同                                                                         | 默认 0                                    |
-| key 2     | 有 `pre_mix`（V4 不走）     | 走 `CalcPremixPart2Tiling` 的切法                                                                                    | —                                       |
-
-**本文：key 0 的 MPMD 两组核。** 48 个 AIV 分给两段不同的代码（P = Program）：37 个跑 `ProcessPrePost`（出 `pre` / `post` / `y`），11 个跑 `ProcessSinkhorn`（出 `comb`）。host 侧 `SetScheduleMode(1)`（batch mode）让两组各自调度、互不等待。
-
-**37 : 11 怎么定。** 两组的活不一样重，不能对半分：pre/post 每行要把 7168 维扫一遍（算 `y`），Sinkhorn 每行只做 4×4 的几轮归一。tiling 用两个系数估每行工分——pre/post `PRE_POST_ROW_WORK_SCALE(3) × d`（3 × 7168 = 21504），Sinkhorn `SINKHORN_ROW_WORK_SCALE(64) × hcMult × (iters + 4)`（64 × 4 × 24 = 6144）。
-
-**这个比例与 T 无关，只由模型配置决定**（`d`、`hc_mult`、`iters`）。让两组用时相等，就是「按工分反比分配核数」：
-
-$$
-p \approx \frac{48 \times 21504}{21504 + 6144} = \frac{48 \times 3d}{3d + 64 \cdot hcMult \cdot (iters+4)} \approx 37.3
-$$
-
-T 只决定每核分到多少行（T = 2048 时是 56 / 187），不改变这个配比；模型参数一变（如 `d` 或 `iters` 不同），均衡点才会移动。
-
-`CalcVectorCoreNum` 仍从 1 枚举到 47，逐种算「最慢那组用时」= `ceil(bs / 核数) × 每行工分`，取最小（用时相同时取两组更均衡的）。枚举只为处理 `ceil` 取整，结果与上面的解析值一致。T = 2048 时 **p = 37**：
-
-| 分法          | pre/post 每核               | Sinkhorn 每核                | 最慢组用时        |
-| ----------- | ------------------------- | -------------------------- | ------------ |
-| **37 / 11** | 56 行 → 56 × 21504 ≈ 1.20M | 187 行 → 187 × 6144 ≈ 1.15M | **1.20M**    |
-| 24 / 24     | 86 行 → 86 × 21504 ≈ 1.85M | 86 行 → 86 × 6144 ≈ 0.53M   | 1.85M（慢 54%） |
-
-**两组的行切分。** 编号连续、按行均分，末核收尾：
-
-- **pre/post 组**（`blockIdx 0…36`）：每核 `ceil(2048 / 37) = 56` 行，末核 `2048 − 36 × 56 = 32` 行；核内按 4 行一批搬入 UB。输出 `pre (rows, 4)`、`post (rows, 4)`、`y (rows, 7168)`。
-- **Sinkhorn 组**（`blockIdx 37…47`）：每核 `ceil(2048 / 11) = 187` 行，末核 `2048 − 10 × 187 = 178` 行；核内按 64 行一批。输出 `combFrag (rows, 16)`，即每 token 一个 4×4。
-
-![Part 2 核间切分：48 个 AIV 分成 A 组 37（pre / post / y）与 B 组 11（comb），条带宽度按每核行数](images/hc_pre_part2_core_split.svg)
-
-#### 4.2.2 Part 1
+#### 4.2.3 Part 1
 
 **Part 1 干两件事：把 `x` 转成 fp32，再做两个矩阵乘。** 一次 launch 里，24 个 AIC 各配 2 个 AIV（`MIX_AIC_1_2`），一对核（2 AIV + 1 AIC）负责一块 `x (256, 9728)` 与对应的 `hc_fn (24, 9728)`。整段视角下两个角色各做什么：
 
@@ -779,7 +815,7 @@ T 只决定每核分到多少行（T = 2048 时是 56 / 187），不改变这个
 
 两侧按拍通过 ws1 交接，结果以部分和落 ws2 / ws3。
 
-##### 4.2.2.1 分拍、双槽与同步
+##### 4.2.3.1 分拍、双槽与同步
 
 一对核把整段计算拆成一拍一拍地跑：AIV 交一拍，AIC 接一拍。要让这条接力既正确又快，得解决三件事——**分拍**定节奏、**双槽**提吞吐、**同步**保正确。
 
@@ -855,9 +891,9 @@ sequenceDiagram
 | 7 | AIC | `Wait(8)` → 读槽0 → `Set(9)` | **2**    | 0       | 空  | 空  |
 | 8 | AIV | `Wait(9)` ×2               | **0**    | **0**   | 空  | 空  |
 
-节奏、交接与同步至此讲完。这一拍里两侧各自怎么算，见下面两节：4.2.2.2 AIV、4.2.2.3 AIC。
+节奏、交接与同步至此讲完。这一拍里两侧各自怎么算，见下面两节：4.2.3.2 AIV、4.2.3.3 AIC。
 
-##### 4.2.2.2 AIV：cast → ws1
+##### 4.2.3.2 AIV：cast → ws1
 
 **一拍的分工：256 × 1024 的 cast，两个 AIV 按行对半。** 一拍要转的是整块 `x (256, 1024)`：把 GM 里的 bf16 变成 ws1 里的 fp32。两个 AIV 各领一半行（各 128 行 × 1024 列），核内再按 `stage1MFactor = 15` 行一批送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。
 
@@ -918,7 +954,7 @@ UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是
 
 ![alt text](images/image-7.png)
 
-##### 4.2.2.3 AIC：两个 Mmad
+##### 4.2.3.3 AIC：两个 Mmad
 
 **一拍：两个 Mmad 出两份部分和。** 一个 AIC 对同一段 K 做两次乘：`MmadA2` 得 `Σx²`，`MmadAB` 得 24 列 mixs部分和。两份结果在 L0C 里跨拍累加，到本核 K 段末尾才 `Fixp`，按核写入 ws2 `[3][2048][128]` 与 ws3 `[3][2048][16]` 的对应位置。
 
@@ -1106,7 +1142,7 @@ L0C（硬件 128 KB，本 kernel 只申请 64 KB 作累加区）
 
 **Part 1 到此结束**：之后完整的 `r` / `pre` / `post` / `comb` / `y` 全部交由 Part 2 完成。
 
-#### 4.2.3 Part 2
+#### 4.2.5 Part 2 · AIV
 
 Part 1 把 K 分给 24 个 AIC，Part 2 把 3 段合回来。Part 1 留下两块半成品——ws3 的 `Σx²` 部分和、ws2 的 24 列 mixes 部分和，加上原样的 bf16 `x`，Part 2 拿它们算出 `pre / post / comb / y` 四个最终输出，全程只跑 AIV。
 
@@ -1173,9 +1209,9 @@ Process()
 | `m`                | ws2 里该 token 的对应列：`pre` 取 0–3、`post` 取 4–7、`comb` 取 8–23 | 24 列 mixes 部分和按用途分三段          |
 | `k`                | `hc_mult × d = 4 × 7168 = 28672`                         | `r` 的分母：一个 token 在 4 条流上的元素总数 |
 
-即 `pre`、`post`、`comb` 各用 `hc_base` 的一段（4 / 4 / 16），也各取 mixes 的一段（4 / 4 / 16），三段正好拼满 24 列。下面按组拆开：4.2.3.1 讲 `pre / post / y`，4.2.3.2 讲 `comb`。
+即 `pre`、`post`、`comb` 各用 `hc_base` 的一段（4 / 4 / 16），也各取 mixes 的一段（4 / 4 / 16），三段正好拼满 24 列。下面按组拆开：4.2.5.1 讲 `pre / post / y`，4.2.5.2 讲 `comb`。
 
-##### 4.2.3.1 A. pre / post / y 组（37 个 AIV）
+##### 4.2.5.1 A. pre / post / y 组（37 个 AIV）
 
 **分工与参数。** 37 个核，每核 ceil(2048 / 37) = 56 行（尾核 32），一批 4 行；D 方向切 2 块（`dFactor = 3584`，`dLoop = 2`）。56 行 = 14 批，尾核 8 批。
 
@@ -1351,7 +1387,7 @@ ProcessPrePostBatch() 尾部
 
 **两个顺序不能换**：`pre` 必须在 `y` 之前（`y = Σ pre_j x_j`，`pre` 是权重），`pre` 也必须在 `post` 之前（`post` 复用 `pre` 广播好的 `r`）。这就是 `ProcessPrePostBatch` 里 `Pre` 在前、`Post` 在后的由来。
 
-##### 4.2.3.2 B. comb 组（11 个 AIV）
+##### 4.2.5.2 B. comb 组（11 个 AIV）
 
 **分工与参数。** 11 个核，每核 187 行（尾核 178），一批 64 行，共 3 批。64 这个数不是随便定的：一个 repeat 是 256 B = 64 个 fp32，正好横跨 64 行，所以元素主序下每次向量操作都能吃满一整条指令；`sinkhornRowFactor` 同样是 UB 试算后封顶 64（[hc\_pre\_tiling.cpp:L577-L591](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L577-L591)）。
 
