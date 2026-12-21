@@ -240,4 +240,4 @@ csrc/third_party/
 .vllm_ascend/
 
 # local profiling artifacts (large binary dumps; ship the .tar.zst archive instead)
-vllm_ascend/models/dsv4_docs/mhc/hc_pre_profile/opprof_core0/
+opprof_core0/
