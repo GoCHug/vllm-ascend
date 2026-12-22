@@ -891,49 +891,58 @@ profiling中，AIC侧SET表示AIC读完，AIV可写，预置两个空槽set+10�
 
 ##### 4.2.3.2 AIV：cast → ws1
 
-**一拍的分工：256 × 1024 的 cast，两个 AIV 按行对半。** 一拍要转的是整块 `x (256, 1024)`：把 GM 里的 bf16 变成 ws1 里的 fp32。两个 AIV 各领一半行（各 128 行 × 1024 列），核内再按 `stage1MFactor = 15` 行一批送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。
+两个 AIV 按行对半分工，各 128 行 × 1024 列，完成一拍 `x (256, 1024)`的 cast：把 GM 里的 bf16 变成 ws1 里的 fp32。两个AIV已排的数据通路如图所示：
 
 ![一拍的数据通路：两个 AIV 各转半块，写进同一个 ws1 槽](images/hc_pre_aiv_cast_path.svg)
 
-**代码里这一拍只走一遍 AIV 分支**（[L152-L184](../../../../csrc/moe/hc_pre/op_kernel/hc_pre_m_k_split_core.h#L152-L184)）：
+核内按 `stage1MFactor = 15` 行一批循环送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。
+
+> **为什么是一批 15 行？**
+>
+> UB 一次装不下 128 行 × 1024 列，只能切批。UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是 191.75 KB。
+>
+> 输入 bf16、输出 fp32，各配双缓冲槽的一行占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`；
+>
+> `191.75 ÷ 12 = 15.98`，向下取整得 15，所以 `stage1MFactor = 15`，实际使用的 UB 为 180 KB。
+>
+> 每个 AIV 上的 UB 分配情况如下：
+>
+> ```text
+> ┌─────────────────────────┬─────────────────────────┐
+> │ xQue（bf16 输入）       │ mmInQue（fp32 输出）    │
+> │ 2 槽 × (15, 1024) bf16  │ 2 槽 × (15, 1024) fp32  │
+> │ 每槽 30 KB，小计 60 KB  │ 每槽 60 KB，小计 120 KB │
+> └─────────────────────────┴─────────────────────────┘
+> ```
+
+
+一个 AIV 中的指令下发链（`hc_pre_m_k_split_core.h`）：
 
 ```text
 ProcessMChunk()                                 L100     一拍 = 1024 列 K：AIV 写 ws1、AIC 读 ws1
 └─ else（AIV 分支）                             L152     本核是 AIV：只做 cast + 搬运
    ├─ CrossCoreWaitFlag(SYNC_AIC_TO_AIV_FLAG)   L153     等 AIC 发 empty：槽空出来才敢写
    ├─ 行对半分：mVectorOffset / mVectorLength   L156-160 AIV0 取前 ceil(M/2) 行、AIV1 取剩下
-   ├─ for i in [0, curUbLoops)                  L165     每批 15 行，批数 = ceil(128 / 15) = 9（末批 8 行）
+   ├─ for i in [0, curUbLoops)                  L165     每批 15 行，ceil(128 / 15) = 9 批（末批 8 行）
    │   ├─ xQue.AllocTensor<T>()                 L167     取 1 个 bf16 槽（2 槽轮换，满了阻塞）
-   │   ├─ CopyIn(…)                             L168     GM → UB：一批（≤15 行 × ≤1024 列，MTE2）
+   │   ├─ CopyIn(…)                             L168     ① MTE2：GM → UB，搬一批
    │   ├─ xQue.EnQue / DeQue                    L170-171 挂牌“可读” → 取回，中途等 DMA 完成
    │   ├─ mmInQue.AllocTensor<float>()          L172     取 1 个 fp32 槽（每槽 60 KB）
-   │   ├─ CastTwoDim(…)                         L173     本批元素原地 bf16 → fp32（V）
+   │   ├─ CastTwoDim(…)                         L173     ② V：本批原地 bf16 → fp32
    │   ├─ xQue.FreeTensor(…)                    L174     bf16 用完即还，下一批 DMA 立刻能起
    │   ├─ mmInQue.EnQue / DeQue                 L175-176 挂牌“可读” → 取回，中途等 V 转完
-   │   ├─ CopyOut(…)                            L179     写 ws1 槽 `cvLoopIdx_ % 2`，行号 i×stage1MFactor + 本半起点（MTE3）
+   │   ├─ CopyOut(…)                            L179     ③ MTE3：UB → ws1 槽
    │   └─ mmInQue.FreeTensor(…)                 L180     fp32 已落 GM，槽归还
    └─ CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>   L183     9 批全写完才 Set(8)，AIC 才读整槽
 ```
 
-（`MTE2` = GM→UB 搬运，`V` = 向量计算，`MTE3` = UB→GM 搬运；`L###` 是 `hc_pre_m_k_split_core.h` 里的行号）
+循环体每批向三个单元各下发一条指令：
 
-UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是191.75 KB。UB 装不下一个 AIV 的 128 行，只能切批；而一行（1024 列）要占 `(2 B + 4 B) × 2 buffer × 1024 = 12 KB`——输入 bf16、输出 fp32 各一份，还各配双缓冲。`191.75 ÷ 12 = 15.98`，向下取整得 **15**，所以 `stage1MFactor = 15`（[hc\_pre\_tiling.cpp:L650-L652](../../../../csrc/moe/hc_pre/op_host/hc_pre_tiling.cpp#L650-L652)）,实际使用的UB为 180 KB。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。每个 AIV 的 UB 分配如下：
-
-```text
-┌──────────────────────────┬───────────────────────────┐
-│ xQue（bf16 输入）        │ mmInQue（fp32 输出）      │
-│ 2 槽 × (15, 1024) bf16   │ 2 槽 × (15, 1024) fp32    │
-│ 每槽 30 KB，小计 60 KB   │ 每槽 60 KB，小计 120 KB   │
-└──────────────────────────┴───────────────────────────┘
-```
-
-按批循环，一次循环体向三个单元各下发一条指令：
-
-**① CopyIn：按 GM 行距 `k` 只取自己那段 K。** 这里的 `k` 是 GM 的行距（相邻两行跨过的元素数，即完整的 `hcMult·d`），不是本拍的 K 长度。源地址 = 第 i 批首行 × `k` + 本核 K 起点，即 `(mVectorOffset + i*stage1MFactor)*k + kGmBaseOffset`；一次搬 `curUbMFactor × realKGmSize` 个元素，行间空洞 `k − realKGmSize`。
-
-**② CastTwoDim：bf16 → fp32。** `realKGmSize` 对齐时一条 `Cast` 覆盖整个 tile，否则退化成逐行；走 `CAST_NONE`，只补位宽、不改数值。
-
-**③ CopyOut：写进 ws1 的槽，行距固定 1024。** 偏移分两段：`cvLoopIdx_ % 2 × xCastFp32BufSize_` 选槽，`(i*stage1MFactor + mVectorOffset − mGmOffset) × cvLoopKSize` 选行。`cvLoopKSize − realKGmSize` 的空洞跳过右侧空列，槽里因此始终是 1024 宽的行。
+| 指令 | 流水 | 做什么 | 关键参数 / 地址 |
+| --- | --- | --- | --- |
+| ① `CopyIn` | MTE2（GM→UB） | 按 GM 行距 `k` 只取本核负责的那段 K（一批 ≤15 行 × ≤1024 列） | `k = hcMult·d = 28672` 是 GM 行距（相邻两行跨过的元素数），不是本拍 K 长度；源地址 `(mVectorOffset + i*stage1MFactor)*k + kGmBaseOffset`；搬 `curUbMFactor × realKGmSize` 个元素；行间空洞 `k − realKGmSize` |
+| ② `CastTwoDim` | V（向量） | 本批元素原地 bf16 → fp32 | `CAST_NONE` 只补位宽、不改数值；`realKGmSize` 对齐时一条 `Cast` 覆盖整个 tile，否则退化成逐行 |
+| ③ `CopyOut` | MTE3（UB→GM） | 写入 ws1 槽，行距固定 1024 | 槽偏移 `cvLoopIdx_ % 2 × xCastFp32BufSize_`；行偏移 `(i*stage1MFactor + mVectorOffset − mGmOffset) × cvLoopKSize`；右侧空洞 `cvLoopKSize − realKGmSize` 跳过，槽里始终是 1024 宽的行 |
 
 **三条流水让三件事重叠执行。** 指令由标量单元发出：`CopyIn` 进 MTE2 队列、`CastTwoDim` 进 V 队列、`CopyOut` 进 MTE3 队列，三个单元各按队列顺序执行、互不阻塞。但「搬完才能转、转完才能写」仍要保证，靠流水之间的一对同步指令：`EnQue` 向**生产者队列**插 `SetFlag`，`DeQue` 向**消费者队列**插 `WaitFlag`。语义如下：
 

@@ -32,6 +32,16 @@
 | 运行镜像 | `vllm:v0.32.0rc1 |
 | msopprof 采集参数 | `--aic-metrics=TimelineDetail --kernel-name=HcPre --core-id=0` |
 
+# 0.32.0rc 社区镜像流水线
+# https://linkex.alipay.com/project/166200011/pipeline/725664220?tenant_path=alipay&jobId=2194800317
+
+itask create --name gchtest \
+--image hcr.meta-guian02.guian.hw-a3.local/antsys/vllm:v0.32.0rc1-a3-openeuler-20261111103136_aarch64 \
+--model hcr.meta-guian02.guian.hw-a3.local/aistudio/modelhub_79400015_deepseek-v4.1-flash-1017-w4a8:157400109_20261103190349 \
+--16card \
+-t a3
+
+
 **一条重要前提。** 上板（真机）采不到 pipe 级流水，硬件 PMU 只有累计计数器；要看 AIC / AIV 的指令时序，必须走 `TimelineDetail`，底层是 CAModel 周期精确仿真。仿真保证**指令级相对时序**可信，但不模拟真实访存竞争与 DVFS，所以本文只引用相对关系（重叠、等待、拍宽），不把绝对时长当性能数据。
 
 # 3 算子前置知识
@@ -40,7 +50,7 @@
 
 **图示**：NPU 2201（A2 / A3）的 Cube 与 Vector 是两类独立单元。
 
-![NPU 2201（A2 / A3）架构：Cube 与 Vector 各自独立](../images/npu_2201_arch.png)
+![NPU 2201（A2 / A3）架构：Cube 与 Vector 各自独立](images/npu_2201_arch.png)
 
 该算子的 kernel 里，Part 1 由 AIC + AIV 协同完成，Part 2 只跑在 AIV 上。AIC 只有矩阵乘（`Mmad`）、`Fixpipe`、`LoadData` 和 DMA，做不了逐元素与类型转换；AIV 反过来没有矩阵乘单元。两边私有存储（L1 / L0 与 UB）互不可见，交接只能过 GM 上的 workspace。本实验只采集 core0 上的 1 个 AIC 及配对的 2 个 AIV。
 
@@ -72,7 +82,7 @@ Part 1 做两个乘，结果都只是**本核 K 段的部分和**：
 
 **图示**：两个矩阵乘的切分——上排 `x·xᵀ` 只算对角块，下排 `x·hc_fnᵀ` 按 8 × 3 分块，块内编号是负责计算的 AIC。
 
-![两个矩阵乘的切分：上 x·xᵀ 只算对角块，下 x·hc_fnᵀ 按 8 × 3 分块；块内编号是负责计算的 AIC](../images/hc_pre_tiling_cube.svg)
+![两个矩阵乘的切分：上 x·xᵀ 只算对角块，下 x·hc_fnᵀ 按 8 × 3 分块；块内编号是负责计算的 AIC](images/hc_pre_tiling_cube.svg)
 
 K 切成 3 段是为了让 24 个 AIC 铺满网格，代价是每个核只出**部分和**，最后要由 Part 2 跨 3 段相加。K0 / K1 / K2 三个名字就是从这来的。
 
@@ -82,7 +92,7 @@ K 切成 3 段是为了让 24 个 AIC 铺满网格，代价是每个核只出**�
 
 **图示**：`x` 怎么分给 48 个 AIV——2048 行 → 8 个 M 块 × 256 行 → 各对半 128 行 → 再乘 3 个 K 段。
 
-![x 怎么分给 48 个 AIV：2048 行 → 8 个 M 块 × 256 行 → 各对半 128 行 → 再乘 3 个 K 段](../images/hc_pre_tiling_pairing.svg)
+![x 怎么分给 48 个 AIV：2048 行 → 8 个 M 块 × 256 行 → 各对半 128 行 → 再乘 3 个 K 段](images/hc_pre_tiling_pairing.svg)
 
 交接全部走 GM 上的三块 workspace：
 
@@ -115,7 +125,7 @@ K 切成 3 段是为了让 24 个 AIC 铺满网格，代价是每个核只出**�
 
 # 4 实验步骤
 
-四步：① `hc_pre_run.py` 把算子单独跑通；② `run.sh` 采集 core0 的 profiling；③ 用 MindStudio Insight 打开产物；④ 按第 5 章读图。
+四步：① `hc_pre_run.py` 把算子单独跑通；② `collect.sh` 采集 core0 的 profiling；③ 用 MindStudio Insight 打开产物；④ 按第 5 章读图。
 
 ## 4.1 `hc_pre_run.py`
 
@@ -188,7 +198,7 @@ print(f"  comb[0]       = {comb[0].tolist()}")
 
 两点注意：
 
-- 脚本注释里的 `set_env.bash` 路径是示例，换镜像会变；以 `run.sh` 里的路径或 `python3 -c "import os, vllm_ascend; print(os.path.dirname(vllm_ascend.__file__))"` 打印结果为准。
+- 脚本注释里的 `set_env.bash` 路径是示例，换镜像会变；以 `collect.sh` 里的路径或 `python3 -c "import os, vllm_ascend; print(os.path.dirname(vllm_ascend.__file__))"` 打印结果为准。
 - 四个输入都用随机数（固定 `seed=1024`），只保证**形状与流水**可跑通，数值没有语义，不能当精度基线。`hc_fn` 除以 `HC_DIM` 只是把量级压到合理区间。
 
 运行成功应看到：
@@ -201,7 +211,7 @@ print(f"  comb[0]       = {comb[0].tolist()}")
 
 建议把一次真实终端输出（含 `abs_mean`、`row_sum`、`col_sum`）贴到本节，作为后续回归的基线。
 
-## 4.2 `run.sh`
+## 4.2 `collect.sh`
 
 ```bash
 #!/bin/bash
@@ -210,8 +220,8 @@ print(f"  comb[0]       = {comb[0].tolist()}")
 # 上板（真机）采不到 pipe 级流水，硬件 PMU 只有累计计数器。要看 AIC/AIV 时序必须走
 # TimelineDetail，底层是 CAModel 周期精确仿真。
 #
-# 用法：bash run.sh            # 采 core0
-#       CORE_ID=5 bash run.sh  # 采 core5
+# 用法：bash collect.sh            # 采 core0
+#       CORE_ID=5 bash collect.sh  # 采 core5
 #
 set -e
 cd "$(dirname "$0")"
@@ -244,15 +254,15 @@ echo "[done] opprof_core${CORE_ID}/OPPROF_*/simulator/core${CORE_ID}.*"
 ## 4.3 采集
 
 ```bash
-bash run.sh                 # core0（M 块 0 × K 段 0），10 拍
-CORE_ID=2 bash run.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾拍对照
+bash collect.sh                 # core0（M 块 0 × K 段 0），10 拍
+CORE_ID=2 bash collect.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾拍对照
 ```
 
 # 5 实验产物及分析：读懂 Part 1
 
 **图示**：采集产物目录 `opprof_core0/OPPROF_<timestamp>/`，核心文件是 `simulator/visualize_data.bin`。
 
-![采集产物目录：opprof_core0/OPPROF_<timestamp>/](../images/dirtree.png)
+![采集产物目录：opprof_core0/OPPROF_<timestamp>/](images/dirtree.png)
 
 把 `opprof_core0/OPPROF_20261127073915_DSIDZKVWWXDASNZV/simulator/visualize_data.bin` 在 MindStudio Insight 中打开，得到 core0 的时序视图：1 条 AIC 轨道 + 2 条 AIV 轨道。
 
@@ -266,7 +276,7 @@ CORE_ID=2 bash run.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾�
 
 **图示**：按拍切分——`x` 横向 10 拍，`hc_fn` 纵向 10 段。
 
-![按拍切分：x 横向 10 拍，hc_fn 纵向 10 段](../images/hc_pre_beat_split.svg)
+![按拍切分：x 横向 10 拍，hc_fn 纵向 10 段](images/hc_pre_beat_split.svg)
 
 同一个 K 还按三级粒度往下切，读图时别混：
 
@@ -279,7 +289,7 @@ CORE_ID=2 bash run.sh       # core2（M 块 0 × K 段 2），9 拍，用于尾�
 
 **图示**：core0 的 10 拍——前 9 拍满宽，第 10 拍只有 512 列。
 
-![core0 的 10 拍：前 9 拍满宽，第 10 拍只有 512 列](../images/image-2.png)
+![core0 的 10 拍：前 9 拍满宽，第 10 拍只有 512 列](images/image-2.png)
 
 ## 5.2 双槽：把串行变流水
 
@@ -307,7 +317,7 @@ b = 1.4（AIC 一拍：读 ws1 → 算完 Set(9)）
 
 **图示**：双槽流水——AIC 读第 i 拍时，AIV 已在写第 i+1 拍。
 
-![双槽流水：AIC 读第 i 拍时，AIV 已在写第 i+1 拍](../images/hc_pre_ws1_pipeline.svg)
+![双槽流水：AIC 读第 i 拍时，AIV 已在写第 i+1 拍](images/hc_pre_ws1_pipeline.svg)
 
 `a`、`b` 在图上怎么量：`a` 取 AIV 一侧一拍内 MTE2 首条指令到 MTE3 末条指令的宽度；`b` 取 AIC 一侧一拍内从 `Wait(8)` 返回到 `Set(9)` 的宽度（`Set(9)` 挂在 `PIPE_FIX`，即消费链末端）。两者取相邻若干拍的中位数，再和上面的公式对一遍。
 
@@ -329,11 +339,11 @@ static constexpr uint64_t SYNC_AIC_TO_AIV_FLAG = 9;   // AIC 发 → AIV 收：�
 
 **图示**：如AIC侧SET标记，预置两个空槽set+10个拍同步set+1个收尾交接（FIXP 上共 13 次 `SET_CROSS_CORE`，即 2+10+1）；
 
-![AIC 侧 FIXP 流水上的 13 次 SET_CROSS_CORE：预置 2 次 + 10 拍同步 + 1 次收尾交接](../images/hc_pre_aic_fixp_trace.png)
+![AIC 侧 FIXP 流水上的 13 次 SET_CROSS_CORE：预置 2 次 + 10 拍同步 + 1 次收尾交接](images/hc_pre_aic_fixp_trace.png)
 
 对应 AIV 上的 13 个同步 WAIT——flag 9 共 12 次（10 拍各一次 + 收尾清账 2 次），外加收尾 flag 13 的一次：
 
-![AIV 侧 FLOWCTRL 流水上的 13 次 WAIT_FLAG_DEVI](../images/hc_pre_aiv_wait_trace.png)
+![AIV 侧 FLOWCTRL 流水上的 13 次 WAIT_FLAG_DEVI](images/hc_pre_aiv_wait_trace.png)
 
 ## 5.4 AIV：cast 完写进 ws1
 
@@ -366,13 +376,13 @@ static constexpr uint64_t SYNC_AIC_TO_AIV_FLAG = 9;   // AIC 发 → AIV 收：�
 
 **图示**：三条指令队列的执行序列——`S` / `W` 是 `EnQue` / `DeQue` 插入的同步指令。
 
-![三条指令队列的执行序列与流水错位：S/W 是 EnQue/DeQue 插入的同步指令](../images/hc_pre_aiv_mte_pipeline.svg)
+![三条指令队列的执行序列与流水错位：S/W 是 EnQue/DeQue 插入的同步指令](images/hc_pre_aiv_mte_pipeline.svg)
 
 图中三行对应三个队列，行内从左到右按执行顺序。彩色块是干活的指令，菱形 `S` / `W` 是 `EnQue/DeQue` 插入的 `SetFlag` / `WaitFlag`，虚线把同一组 S、W 配成一对；椭圆是两块 UB 队列的槽，细线表示数据从哪个槽进、写到哪个槽。V 比 MTE2 晚一格、MTE3 又比 V 晚一格——这就是「错开一拍」。至此一拍的数据已落到 ws1，下一节由 AIC 从同一个槽里取走。
 
 **图示**：实际采集的 AIV 三条队列——MTE2 / V / MTE3 错位执行。
 
-![AIV 三条队列的实际流水：MTE2 / V / MTE3 错位执行](../images/image-7.png)
+![AIV 三条队列的实际流水：MTE2 / V / MTE3 错位执行](images/image-7.png)
 
 ## 5.5 AIC：从 ws1 读到 L0C
 
@@ -393,7 +403,7 @@ L1（512 KB）
 
 **图示**：一拍 fp32 `x` 从 ws1 搬进 L1·A1，`hc_fn` 从 GM 搬进 L1·B1。
 
-![一拍 fp32 x 从 ws1 搬进 L1·A1，hc_fn 从 GM 搬进 L1·B1](../images/mte2_L1.png)
+![一拍 fp32 x 从 ws1 搬进 L1·A1，hc_fn 从 GM 搬进 L1·B1](images/mte2_L1.png)
 
 **数据怎么进 L0A / L0B。** 每个 128 列的 L1 块再按 K 切 4 片（每片 32 列），一拍 8 块 × 4 片 = 32 片；每片走三步：
 
@@ -405,11 +415,11 @@ L1（512 KB）
 
 **图示**：A1 的 8 块 × 128 列，每块再切 4 片 32 列搬进 L0A / L0B。
 
-![A1 的 8 块 × 128 列，每块再切 4 片 32 列搬进 L0A/L0B](../images/mte1_L0A.png)
+![A1 的 8 块 × 128 列，每块再切 4 片 32 列搬进 L0A/L0B](images/mte1_L0A.png)
 
 **图示**：一片搬入的指令构成——`LoadAToL0A` 1 条 3D、`LoadAToL0B` 16 条 2D、`LoadBToL0B` 1 条 2D。
 
-![一片搬入的指令构成：LoadAToL0A 1 条 3D、LoadAToL0B 16 条 2D、LoadBToL0B 1 条 2D](../images/image-3.png)
+![一片搬入的指令构成：LoadAToL0A 1 条 3D、LoadAToL0B 16 条 2D、LoadBToL0B 1 条 2D](images/image-3.png)
 
 布局如下：
 
@@ -449,7 +459,7 @@ L0B（64 KB，2 槽：装同一片的两个来源）
 
 **图示**：两次 `Mmad` 的分工——`MmadA2` 走 16 条 16×16，`MmadAB` 走 1 条 256×24。
 
-![两次 Mmad：A2 是 16 条 16×16，AB 是 1 条 256×24](../images/image-8.png)
+![两次 Mmad：A2 是 16 条 16×16，AB 是 1 条 256×24](images/image-8.png)
 
 **跨拍累加，末拍才 Fixp。** 两份结果都留在 L0C 里跨片、跨拍累加（core0 共 304 片 / 10 拍），只有本核 K 段的最后一拍（`isLastK`）才 `Fixp` 写出，避免每拍都写一遍 GM。写回格式不同：
 
@@ -462,6 +472,6 @@ L0B（64 KB，2 槽：装同一片的两个来源）
 
 **图示**：等10拍累加全部完成后，将L0C中的部分和搬到ws2、ws3上
 
-![全部拍结束后，L0C搬到ws2、ws3上](../images/fixl0c.png)
+![全部拍结束后，L0C搬到ws2、ws3上](images/fixl0c.png)
 
 至此，Part 1完成。

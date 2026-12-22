@@ -4,8 +4,8 @@
 # 上板（真机）采不到 pipe 级流水，硬件 PMU 只有累计计数器。要看 AIC/AIV 时序必须走
 # TimelineDetail，底层是 CAModel 周期精确仿真。
 #
-# 用法：bash run.sh            # 采 core0
-#       CORE_ID=5 bash run.sh  # 采 core5
+# 用法：bash collect.sh            # 采 core0
+#       CORE_ID=5 bash collect.sh  # 采 core5
 #
 set -e
 cd "$(dirname "$0")"
