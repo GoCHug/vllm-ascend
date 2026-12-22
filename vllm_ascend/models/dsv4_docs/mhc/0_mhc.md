@@ -897,7 +897,7 @@ profiling中，AIC侧SET表示AIC读完，AIV可写，预置两个空槽set+10�
 
 核内按 `stage1MFactor = 15` 行一批循环送进 UB，cast 完随即写回 ws1 槽中属于自己的行段。128 行分 `curUbLoops = ceil(128 / 15) = 9` 批（8×15 + 8）走完。
 
-> **为什么是一批 15 行？**
+> **为什么一批 15 行？**
 >
 > UB 一次装不下 128 行 × 1024 列，只能切批。UB 标称 192 KB，但 tiling 从 `GetCoreMemSize(CoreMemType::UB)` 拿到的是 191.75 KB。
 >
@@ -915,20 +915,18 @@ profiling中，AIC侧SET表示AIC读完，AIV可写，预置两个空槽set+10�
 > └─────────────────────────┴─────────────────────────┘
 > ```
 
-
-一个 AIV 中的指令下发链（`hc_pre_m_k_split_core.h`）：
+一个 AIV 的指令下发链（`hc_pre_m_k_split_core.h`）：
 
 ```text
 ProcessMChunk()                                 L100     一拍 = 1024 列 K：AIV 写 ws1、AIC 读 ws1
 └─ else（AIV 分支）                             L152     本核是 AIV：只做 cast + 搬运
-   ├─ CrossCoreWaitFlag(SYNC_AIC_TO_AIV_FLAG)   L153     等 AIC 发 empty：槽空出来才敢写
-   ├─ 行对半分：mVectorOffset / mVectorLength   L156-160 AIV0 取前 ceil(M/2) 行、AIV1 取剩下
-   ├─ for i in [0, curUbLoops)                  L165     每批 15 行，ceil(128 / 15) = 9 批（末批 8 行）
-   │   ├─ xQue.AllocTensor<T>()                 L167     取 1 个 bf16 槽（2 槽轮换，满了阻塞）
+   ├─ CrossCoreWaitFlag(SYNC_AIC_TO_AIV_FLAG)   L153     等 AIC 发 empty：槽空出来才写
+   ├─ for i in [0, curUbLoops)                  L165     每批 15 行，ceil(128 / 15) = 9 批
+   │   ├─ xQue.AllocTensor<T>()                 L167     取 1 个 bf16 槽（每槽 30 KB）
    │   ├─ CopyIn(…)                             L168     ① MTE2：GM → UB，搬一批
    │   ├─ xQue.EnQue / DeQue                    L170-171 挂牌“可读” → 取回，中途等 DMA 完成
    │   ├─ mmInQue.AllocTensor<float>()          L172     取 1 个 fp32 槽（每槽 60 KB）
-   │   ├─ CastTwoDim(…)                         L173     ② V：本批原地 bf16 → fp32
+   │   ├─ CastTwoDim(…)                         L173     ② V：本批 bf16 → fp32
    │   ├─ xQue.FreeTensor(…)                    L174     bf16 用完即还，下一批 DMA 立刻能起
    │   ├─ mmInQue.EnQue / DeQue                 L175-176 挂牌“可读” → 取回，中途等 V 转完
    │   ├─ CopyOut(…)                            L179     ③ MTE3：UB → ws1 槽
@@ -936,28 +934,30 @@ ProcessMChunk()                                 L100     一拍 = 1024 列 K：A
    └─ CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>   L183     9 批全写完才 Set(8)，AIC 才读整槽
 ```
 
-循环体每批向三个单元各下发一条指令：
+每批标量单元把三条指令分别送入 MTE2、V、MTE3 流水队列中：
 
-| 指令 | 流水 | 做什么 | 关键参数 / 地址 |
-| --- | --- | --- | --- |
-| ① `CopyIn` | MTE2（GM→UB） | 按 GM 行距 `k` 只取本核负责的那段 K（一批 ≤15 行 × ≤1024 列） | `k = hcMult·d = 28672` 是 GM 行距（相邻两行跨过的元素数），不是本拍 K 长度；源地址 `(mVectorOffset + i*stage1MFactor)*k + kGmBaseOffset`；搬 `curUbMFactor × realKGmSize` 个元素；行间空洞 `k − realKGmSize` |
-| ② `CastTwoDim` | V（向量） | 本批元素原地 bf16 → fp32 | `CAST_NONE` 只补位宽、不改数值；`realKGmSize` 对齐时一条 `Cast` 覆盖整个 tile，否则退化成逐行 |
-| ③ `CopyOut` | MTE3（UB→GM） | 写入 ws1 槽，行距固定 1024 | 槽偏移 `cvLoopIdx_ % 2 × xCastFp32BufSize_`；行偏移 `(i*stage1MFactor + mVectorOffset − mGmOffset) × cvLoopKSize`；右侧空洞 `cvLoopKSize − realKGmSize` 跳过，槽里始终是 1024 宽的行 |
+| 指令 | 流水 | 做什么（张量流向、shape、dtype） |
+| --- | --- | --- |
+| ① `CopyIn` | MTE2（GM→UB） | `x` 从 GM 进 UB：`xGm (15, 1024)` bf16 → `xLocal (15, 1024)` bf16 |
+| ② `CastTwoDim` | V（向量） | UB 内原地 cast：`xLocal (15, 1024)` bf16 → `xCastLocal (15, 1024)` fp32 |
+| ③ `CopyOut` | MTE3（UB→ws1） | `xCastLocal (15, 1024)` fp32 从 UB 写到 ws1 槽 `(256, 1024)` fp32，落入其中本核对应行段 `(15, 1024)` |
 
-**三条流水让三件事重叠执行。** 指令由标量单元发出：`CopyIn` 进 MTE2 队列、`CastTwoDim` 进 V 队列、`CopyOut` 进 MTE3 队列，三个单元各按队列顺序执行、互不阻塞。但「搬完才能转、转完才能写」仍要保证，靠流水之间的一对同步指令：`EnQue` 向**生产者队列**插 `SetFlag`，`DeQue` 向**消费者队列**插 `WaitFlag`。语义如下：
+三条流水队列 overlap，用 `EnQue`（向生产者队列插 `SetFlag`）和 `DeQue`（向消费者队列插 `WaitFlag`）保证「搬完才转、转完才写」：
 
-| 指令         | 插到哪   | 执行条件                  | 对标志位               |
-| ---------- | ----- | --------------------- | ------------------ |
-| `SetFlag`  | 生产者队列 | 本队列里它前面的读写全部完成        | 置 **1**            |
-| `WaitFlag` | 消费者队列 | 执行到它时若为 0，本队列后续指令一直阻塞 | 读到 1 后清 **0**，继续执行 |
+| 指令 | 插入队列 | 行为 |
+| --- | --- | --- |
+| `SetFlag`（`EnQue`） | 生产者 | 本队列此前读写完成后置 1 |
+| `WaitFlag`（`DeQue`） | 消费者 | 标志为 0 则阻塞；读到 1 后清 0 继续 |
 
 ![三条指令队列的执行序列与流水错位：S/W 是 EnQue/DeQue 插入的同步指令](images/hc_pre_aiv_mte_pipeline.svg)
 
-图中三行对应三个队列，行内从左到右按执行顺序。彩色块是干活的指令，菱形 `S` / `W` 是 `EnQue/DeQue` 插入的 `SetFlag` / `WaitFlag`，虚线把同一组 S、W 配成一对；椭圆是两块 UB 队列的槽，细线表示数据从哪个槽进、写到哪个槽。V 比 MTE2 晚一格、MTE3 又比 V 晚一格——这就是“错开一拍”。至此一拍的数据已落到 ws1，下一节由 AIC 从同一个槽里取走。
+图中三行分别为 MTE2、V、MTE3 队列，菱形 `S/W` 为 `EnQue/DeQue` 插入的 `SetFlag/WaitFlag`；V 比 MTE2 晚一格、MTE3 比 V 晚一格，形成错拍流水。
 
-实际采集流水如图：
+实际采集流水：
 
 ![alt text](images/image-7.png)
+
+至此一拍数据已落到 ws1，下一节由 AIC 从同一槽取走进行矩阵乘法。
 
 ##### 4.2.3.3 AIC：两个 Mmad
 
