@@ -1,0 +1,23 @@
+vllm_ascend/models/dsv4_docs/mhc/hc_pre_profile/collect.sh
+  s_c165cfb52d822c::t_4fcc008a7c3def 1-27
+vllm_ascend/models/dsv4_docs/mhc/exemperiment-MY.md
+  s_c165cfb52d822c::t_f6b1fdad44f463 53-95,265-475
+  s_c165cfb52d822c::t_4fcc008a7c3def 128-258
+  s_c165cfb52d822c::t_d0bb7748fd2695 35-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "04b9303dc9fb5b98b52190606242748cdddfb825",
+  "prompts": {},
+  "sessions": {
+    "s_c165cfb52d822c": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-0fc61921-1155-43d3-8dac-03a5ae4da1f5",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "123 <123>"
+    }
+  }
+}
