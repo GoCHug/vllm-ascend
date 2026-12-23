@@ -955,7 +955,7 @@ ProcessMChunk()                                 L100     一拍 = 1024 列 K：A
 
 实际采集流水：
 
-![alt text](images/image-7.png)
+![AIV 实际采集的三条流水](images/image-7.png)
 
 至此一拍数据已落到 ws1，下一节由 AIC 从同一槽取走进行矩阵乘法。
 
