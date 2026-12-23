@@ -15,13 +15,21 @@ ini 里的 `ub_size` / `l1_size` 只是静态配置值，可能对应工程样�
 不能直接当作真实芯片的可用值，也不应写进算子代码。本探针把两者并排打印，只为核对差异；
 实际写 tiling 时只认接口返回。
 
-## 编译
+## 编译与运行
 
 ```bash
+source /usr/local/Ascend/cann/set_env.sh
 ./build.sh
+./run.sh
 ```
 
-两个坑：
+`build.sh` / `run.sh` 内部也会默认 `source /usr/local/Ascend/cann/set_env.sh`，一般无需手动加载；
+换 CANN 安装路径时用 `CANN_ENV=/path/to/set_env.sh ./run.sh` 覆盖即可。
+加载后脚本直接使用 `ASCEND_HOME_PATH`（当前容器为 `/usr/local/Ascend/cann-9.2.1`）拼头文件与库路径，
+不再手写 `LD_LIBRARY_PATH` / `CANN_ROOT` / `DRIVER_LIB`。
+`run.sh` 发现没有 `platform_probe` 时会自动先调用 `build.sh`。
+
+两个链接注意点：
 
 1. `PlatformAscendC::GetCoreMemSize` 的符号**不在 `libplatform.so`**，而在静态库
    `$CANN/lib64/libtiling_api.a`；只链 `-lplatform` 会 `undefined reference`。
@@ -29,21 +37,11 @@ ini 里的 `ub_size` / `l1_size` 只是静态配置值，可能对应工程样�
 
 探针不跑 kernel，只在 host 侧调同一组 Host API，因此拿到值与 tiling 里调用完全一致。
 
-## 运行
-
-```bash
-./run.sh
-```
-
-路径约定：CANN 根默认取 **`/usr/local/Ascend/ascend-toolkit/latest`**（软链到实际版本目录，
-如 `cann-9.2.1`），编译与查 ini 都用这一套默认值；换版本时覆盖
-`CANN_ROOT=/path/to/cann ./run.sh` 即可。
-
-## 实测
+## 实测（gchtest A3 容器，CANN 9.2.1）
 
 ```
 soc  = Ascend910_9382
-ini  = /usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/data/platform_config/Ascend910_9382.ini
+ini  = /usr/local/Ascend/cann-9.2.1/aarch64-linux/data/platform_config/Ascend910_9382.ini
 核数   AIC = 24    AIV = 48
 
 存储     ini 规格   接口返回            差
@@ -63,7 +61,7 @@ L2          192.00 MB        192.00 MB          0 B
 ## 256 B 从哪来
 
 `$CANN/asc/include/utils/base/sys_constants.h` 按 `__NPU_ARCH__` 写死，其中
-`$CANN` = `/usr/local/Ascend/ascend-toolkit/latest/aarch64-linux`。`Ascend910_9382.ini` 里
+`$CANN` = `/usr/local/Ascend/cann/aarch64-linux`（软链到 `cann-9.2.1`）。`Ascend910_9382.ini` 里
 `NpuArch=2201`，命中的正是这一支：
 
 ```cpp

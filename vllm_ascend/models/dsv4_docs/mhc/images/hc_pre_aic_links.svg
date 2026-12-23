@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="470" viewBox="0 0 1260 470">
+<defs><marker id="ag" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/></marker></defs>
+<rect width="1260" height="470" fill="#ffffff"/>
+
+<text x="630" y="34" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">两条搬运链路（一拍 = 1024 列 K）</text>
+<text x="630" y="58" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#64748b">链路 1 搬 x：ws1 → L1·A1 → L0A / L0B 槽 0；链路 2 搬 hc_fn：GM → L1·B1 → L0B 槽 1；两条链在 Cube 处汇合成 Mmad</text>
+
+<!-- ===== 链路 1 ===== -->
+<text x="30" y="96" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">链路 1：x（ws1 → L1·A1 → L0A / L0B 槽 0）</text>
+
+<rect x="30" y="106" width="215" height="112" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="137" y="134" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af">ws1 · x</text>
+<text x="137" y="164" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">256 × 1024</text>
+<text x="137" y="186" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 1 MB · 2 槽</text>
+<text x="137" y="204" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">一拍的量（槽号 = 拍号 % 2）</text>
+
+<rect x="375" y="106" width="235" height="112" rx="8" fill="#f8fafc" stroke="#8b98ab" stroke-width="1.5"/>
+<text x="492" y="134" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#334155">L1 · A1</text>
+<text x="492" y="164" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">256 × 128</text>
+<text x="492" y="186" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 128 KB / 槽 · 2 槽</text>
+<text x="492" y="204" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">一块占一槽，逐块交替（块号 % 2）</text>
+
+<rect x="740" y="106" width="235" height="112" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="857" y="134" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#9a3412">L0A + L0B 槽 0</text>
+<text x="857" y="164" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#9a3412">256 × 32</text>
+<text x="857" y="186" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 32 KB / 槽，用满</text>
+<text x="857" y="204" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">L0A 2 槽逐片交替；L0B 槽 0 角色固定</text>
+
+<rect x="1105" y="106" width="120" height="112" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="1165" y="144" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#166534">MmadA2</text>
+<text x="1165" y="168" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#166534">×16 条</text>
+<text x="1165" y="190" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">→ L0C·A2</text>
+
+<path d="M 249 162 H 371" stroke="#2563eb" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+<text x="310" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">CopyInA1 × 8 块</text>
+<text x="310" y="182" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">Nd2Nz · 每块 128 列</text>
+<text x="310" y="198" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">每次 256 × 128 · 128 KB</text>
+
+<path d="M 614 162 H 736" stroke="#2563eb" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+<text x="675" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">LoadAToL0A / LoadAToL0B</text>
+<text x="675" y="182" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">每块切 4 片（k = 32）</text>
+<text x="675" y="198" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">每次 256 × 32 · 32 KB，×2 份</text>
+
+<path d="M 979 162 H 1101" stroke="#94a3b8" stroke-width="2" fill="none"/>
+<path d="M 1094 158 L 1101 162 L 1094 166 z" fill="#94a3b8"/>
+<text x="1040" y="138" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">一片一对</text>
+<text x="1040" y="182" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">L0A + L0B 槽 0</text>
+
+<!-- ===== 链路 2 ===== -->
+<text x="30" y="258" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#9a3412">链路 2：hc_fn（GM → L1·B1 → L0B 槽 1）</text>
+
+<rect x="30" y="268" width="215" height="112" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="137" y="296" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#9a3412">GM · hc_fn</text>
+<text x="137" y="326" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#9a3412">24 × 1024</text>
+<text x="137" y="348" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 96 KB / 拍</text>
+<text x="137" y="366" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">整块 24 × 9728 常驻，无槽位</text>
+
+<rect x="375" y="268" width="235" height="112" rx="8" fill="#f8fafc" stroke="#8b98ab" stroke-width="1.5"/>
+<text x="492" y="296" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#334155">L1 · B1</text>
+<text x="492" y="326" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#9a3412">32 × 1024</text>
+<text x="492" y="348" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 128 KB / 槽 · 2 槽</text>
+<text x="492" y="366" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">一拍占一槽，逐拍交替（拍号 % 2）</text>
+
+<rect x="740" y="268" width="235" height="112" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="857" y="296" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#166534">L0B · 槽 1</text>
+<text x="857" y="326" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="13" font-weight="700" fill="#166534">32 × 32</text>
+<text x="857" y="348" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">fp32 · 3 → 4 KB（24 行有效）</text>
+<text x="857" y="366" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">固定角色：MmadAB 的 B，后 8 行补零</text>
+
+<rect x="1105" y="268" width="120" height="112" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="1165" y="306" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#166534">MmadAB</text>
+<text x="1165" y="330" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10" fill="#166534">×1 条</text>
+<text x="1165" y="352" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9" fill="#64748b">→ L0C·AB</text>
+
+<path d="M 249 324 H 371" stroke="#ea580c" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+<text x="310" y="300" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">CopyInB1 × 1 次 / 拍</text>
+<text x="310" y="344" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">Nd2Nz · 整拍一次</text>
+<text x="310" y="360" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">24 × 1024 → 32 × 1024（96 → 128 KB）</text>
+
+<path d="M 614 324 H 736" stroke="#ea580c" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+<text x="675" y="300" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#9a3412">LoadBToL0B × 4 片</text>
+<text x="675" y="344" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">每片取 24 × 32（1 次 2D）</text>
+<text x="675" y="360" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">补成 32 × 32（3 → 4 KB）</text>
+
+<path d="M 979 324 H 1101" stroke="#94a3b8" stroke-width="2" fill="none"/>
+<path d="M 1094 320 L 1101 324 L 1094 328 z" fill="#94a3b8"/>
+<text x="1040" y="300" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="9.5" fill="#475569">A 复用 L0A</text>
+<text x="1040" y="344" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="8.5" fill="#64748b">本链不搬 A</text>
+
+<!-- 总结 -->
+<text x="30" y="418" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">链路 1：一拍 1024 列 = 8 块 × 128 列 = 32 片 × 32 列，行 256 / 列块 128 都是 16 的倍数，全程不补零；每片搬 L0A、L0B 槽 0 各一份。</text>
+<text x="30" y="442" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" fill="#64748b">链路 2：一拍只搬一次整拍，行按 16 补 8 行零；被动跟拍——B1 槽等上一拍读完（4+槽），L0B 槽 1 等上一轮 MmadAB 用完（id 6）。</text>
+</svg>

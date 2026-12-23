@@ -1,7 +1,4 @@
-// platform_probe.cpp — 查 Ascend910_9382（A3）的片上存储
-//
-//   左：data/platform_config/Ascend910_9382.ini 里的 [SoCInfo] / [AICoreSpec] 规格值
-//   右：PlatformAscendC::GetCoreMemSize 返回值（当前平台实际可用，tiling 必须以它为准）
+// platform_probe.cpp — 对照 Ascend910_9382（A3）的 ini 规格与 GetCoreMemSize 返回值
 #include "platform/platform_ascendc.h"
 
 #include <cstdint>
@@ -36,11 +33,18 @@ const Row kRows[] = {
     {"L2", "[SoCInfo]", "l2_size", CoreMemType::L2},
 };
 
-std::string CannRoot()
+std::string IniPath(const std::string &soc)
 {
-    const char *env = std::getenv("CANN_ROOT");
-    return env != nullptr ? std::string(env)
-                          : std::string("/usr/local/Ascend/ascend-toolkit/latest/aarch64-linux");
+    const char *env = std::getenv("ASCEND_HOME_PATH");
+    const std::string root = env != nullptr ? env : "/usr/local/Ascend/cann";
+#if defined(__aarch64__)
+    const std::string arch = "aarch64-linux";
+#elif defined(__x86_64__)
+    const std::string arch = "x86_64-linux";
+#else
+#error "unsupported host architecture"
+#endif
+    return root + "/" + arch + "/data/platform_config/" + soc + ".ini";
 }
 
 // 极简 ini 解析：只收数值型 kv，键拼成 "section.key"
@@ -109,7 +113,7 @@ int main()
         return 1;
     }
 
-    const std::string iniPath = CannRoot() + "/data/platform_config/" + kSoc + ".ini";
+    const std::string iniPath = IniPath(kSoc);
     const auto ini = ReadIni(iniPath);
 
     printf("soc  = %s\n", kSoc);
